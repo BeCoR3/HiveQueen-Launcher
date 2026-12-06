@@ -36,6 +36,12 @@ public sealed class AppConfig
     public bool UseRecommended { get; set; } = true;
     public bool AutoUpdate { get; set; } = false;
 
+    /// <summary>Local hardened source repository for Darner.</summary>
+    public string DarnerSourceDir { get; set; } = @"C:\Darner-HiveQueen";
+
+    /// <summary>Local hardened source repository for CNF-Larp.</summary>
+    public string CnfSourceDir { get; set; } = @"C:\CNF-Larp";
+
     /// <summary>Launcher language code, including "fa" for Persian.</summary>
     public string Language { get; set; } = "en";
 

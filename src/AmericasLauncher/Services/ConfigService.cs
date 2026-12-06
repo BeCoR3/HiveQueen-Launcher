@@ -19,17 +19,28 @@ public sealed class ConfigService
 
     public AppConfig Load()
     {
+        AppConfig config;
         try
         {
-            if (File.Exists(Paths.ConfigFile))
-                return JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(Paths.ConfigFile)) ?? new AppConfig();
+            config = File.Exists(Paths.ConfigFile)
+                ? JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(Paths.ConfigFile)) ?? new AppConfig()
+                : new AppConfig();
         }
-        catch (JsonException) { /* corrupt file: fall back to defaults */ }
-        return new AppConfig();
+        catch (JsonException)
+        {
+            config = new AppConfig();
+        }
+
+        // Security policy: AutoUpdate is permanently locked OFF.
+        config.AutoUpdate = false;
+        if (string.IsNullOrWhiteSpace(config.DarnerSourceDir)) config.DarnerSourceDir = @"C:\Darner-HiveQueen";
+        if (string.IsNullOrWhiteSpace(config.CnfSourceDir)) config.CnfSourceDir = @"C:\CNF-Larp";
+        return config;
     }
 
     public void Save(AppConfig config)
     {
+        config.AutoUpdate = false;
         Directory.CreateDirectory(Paths.Root);
         File.WriteAllText(Paths.ConfigFile, JsonSerializer.Serialize(config, Options));
     }

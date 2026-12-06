@@ -141,6 +141,17 @@ public static class AgilityService
             var package = Path.Combine(WorkDir, $"microsoft.direct3d.d3d12.{PackageVersion}.nupkg");
             if (!File.Exists(package) || !HashMatches(package))
             {
+                if (!ConfirmOfficialDownload(
+                        $"Baixar Microsoft D3D12 Agility SDK {PackageVersion}?",
+                        PackageUrl,
+                        RuntimeDlls,
+                        target,
+                        $"SHA-256 exato ({PackageSha256}) + Assinatura Authenticode Microsoft em D3D12Core.dll"))
+                {
+                    log("[!!] Download do Agility SDK cancelado pelo usuário.");
+                    return false;
+                }
+
                 log($"[..] Windows 10: downloading the D3D12 Agility SDK {PackageVersion} (nuget.org)");
                 var partial = package + ".part";
                 await using (var file = File.Create(partial))
@@ -163,9 +174,23 @@ public static class AgilityService
             {
                 var entry = zip.GetEntry($"build/native/bin/x64/{dll}")
                     ?? throw new InvalidDataException($"{dll} is missing from the package");
-                entry.ExtractToFile(Path.Combine(target, dll), overwrite: true);
+                var outPath = Path.Combine(target, dll);
+                entry.ExtractToFile(outPath, overwrite: true);
             }
-            log($"[ok] Windows 10: D3D12 Agility SDK {PackageVersion} installed in {target}");
+
+            var coreDll = Path.Combine(target, "D3D12Core.dll");
+            if (!SecurityService.IsMicrosoftSigned(coreDll))
+            {
+                foreach (var dll in RuntimeDlls)
+                {
+                    var p = Path.Combine(target, dll);
+                    if (File.Exists(p)) File.Delete(p);
+                }
+                log("[!!] Authenticode Microsoft inválido em D3D12Core.dll: arquivos removidos.");
+                return false;
+            }
+
+            log($"[ok] Windows 10: D3D12 Agility SDK {PackageVersion} verified (SHA-256 + Microsoft Authenticode) in {target}");
             return true;
         }
         catch (OperationCanceledException)
@@ -240,6 +265,16 @@ public static class AgilityService
         var dir = Path.GetDirectoryName(exePath)!;
         var core = Path.Combine(dir, "D3D12", "D3D12Core.dll");
         if (File.Exists(core)) return true;
+        if (!ConfirmOfficialDownload(
+                $"Executar '{Path.GetFileName(exePath)} get-d3d12'?",
+                "https://api.nuget.org (Microsoft.Direct3D.D3D12 via runner)",
+                RuntimeDlls,
+                Path.Combine(dir, "D3D12"),
+                "Verificação SHA-256 + Assinatura Authenticode Microsoft executada pelo runner"))
+        {
+            log("[!!] Execução de 'get-d3d12' cancelada pelo usuário.");
+            return false;
+        }
         try
         {
             log("[..] Windows 10: the runner asks for its own D3D12 runtime version; running its 'get-d3d12'");
@@ -279,6 +314,19 @@ public static class AgilityService
         {
             log($"[!!] Could not copy the D3D12 runtime: {e.Message}");
         }
+    }
+
+    private static bool ConfirmOfficialDownload(
+        string title,
+        string url,
+        IEnumerable<string> dlls,
+        string destination,
+        string verification)
+    {
+        var app = System.Windows.Application.Current;
+        if (app == null) return false;
+        return app.Dispatcher.Invoke(() =>
+            SecurityService.ShowTransparencyDialog(app.MainWindow, title, url, dlls, destination, verification));
     }
 
     private static bool HashMatches(string path)

@@ -103,11 +103,10 @@ public partial class MainWindow
     private void RefreshModsPage()
     {
         if (ModsPathBox == null) return;
-        RefreshViceXPanel();
-        RefreshWorldSmithPanel();
+        RefreshLocalModsScanner();
         _modsFolder = Path.Combine(VictoryHome(), "mods");
         try { Directory.CreateDirectory(_modsFolder); }
-        catch (Exception ex)
+        catch (Exception)
         {
             ModsOpenButton.IsEnabled = false;
             ModsPathBox.Text = _modsFolder;
@@ -193,7 +192,7 @@ public partial class MainWindow
         if (ModsVicPathBox == null) return;
         _vicModsFolder = Path.Combine(VictoryBasedHome(), "mods");
         try { Directory.CreateDirectory(_vicModsFolder); }
-        catch (Exception ex)
+        catch (Exception)
         {
             ModsVicOpenButton.IsEnabled = false;
             ModsVicPathBox.Text = _vicModsFolder;

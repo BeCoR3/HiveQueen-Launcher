@@ -4,29 +4,27 @@ using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
 using AmericasLauncher.Services;
+using Microsoft.Win32;
 
 namespace AmericasLauncher;
 
 /// <summary>
-/// Auto Save: the save zips of the saves folder in the GitHub repository. Install puts a chosen save into the saves
-/// folder of Darner and/or the Victory based runners (data\TITLE_ID\saves). The first Install keeps the current saves
-/// folder as saves.old; Re-Save deletes the saves folder and renames saves.old back to saves.
+/// Offline-hardened Auto Save: remote GitHub zip downloads are removed.
+/// Reads save .zip files from local directories (e.g. .\saves or %LOCALAPPDATA%\HiveQueen\saves)
+/// or via local "Import Save (.zip)...", keeping saves.old backup and Re-Save 100% functional.
 /// </summary>
 public partial class MainWindow
 {
-    private const string AutoSaveListUrl = "https://api.github.com/repos/isaac-btw/AmericasLauncher/contents/saves";
     private const string AutoSaveDarner = "Darner";
     private const string AutoSaveVictory = "VIctory";
     private const string AutoSaveCnf = "CNF";
     private const string AutoSaveBackupName = "saves.old";
 
-    /// <summary>One row of the list: the save, and the runners it is installed in.</summary>
-    public sealed record AutoSaveItem(string Name, string Url, string InstalledOn);
+    public sealed record AutoSaveItem(string Name, string LocalZipPath, string InstalledOn);
 
     private bool _autoSaveBusy;
-    private List<(string Name, string Url)> _autoSaveSaves = new();
+    private List<(string Name, string LocalZipPath)> _autoSaveSaves = new();
 
-    /// <summary>The saves folder of a runner (its newest data\TITLE_ID\saves), or null when the game has not made one yet.</summary>
     private static string? AutoSaveSavesFolder(string label)
     {
         if (label == AutoSaveDarner) return FindSavesFolder();
@@ -37,7 +35,6 @@ public partial class MainWindow
     private static string AutoSaveBackupPath(string saves) =>
         Path.Combine(Path.GetDirectoryName(saves)!, AutoSaveBackupName);
 
-    /// <summary>True when a runner's saves.old backup exists, so Re-Save has something to bring back.</summary>
     private static bool AutoSaveHasBackup()
     {
         foreach (var label in new[] { AutoSaveDarner, AutoSaveVictory, AutoSaveCnf })
@@ -48,7 +45,6 @@ public partial class MainWindow
         return false;
     }
 
-    /// <summary>Install is off while busy; Re-Save is off while busy or until a saves.old backup exists.</summary>
     private void UpdateAutoSaveButtons()
     {
         if (AutoSaveInstallButton == null) return;
@@ -56,33 +52,32 @@ public partial class MainWindow
         AutoSaveReSaveButton.IsEnabled = !_autoSaveBusy && AutoSaveHasBackup();
     }
 
-    /// <summary>Loads the list of save zips from the GitHub saves folder.</summary>
-    private async Task RefreshAutoSaveListAsync()
+    private Task RefreshAutoSaveListAsync()
     {
-        if (AutoSaveListBox == null) return;
-        AutoSaveInfoText.Text = "Loading saves...";
-        try
+        if (AutoSaveListBox == null) return Task.CompletedTask;
+        var dirs = new[]
         {
-            using var resp = await NvidiaHttp.GetAsync(AutoSaveListUrl);
-            resp.EnsureSuccessStatusCode();
-            using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            var list = new List<(string Name, string Url)>();
-            foreach (var entry in doc.RootElement.EnumerateArray())
+            Path.Combine(LauncherUpdateService.InstallDir, "saves"),
+            Path.Combine(SecurityService.HiveQueenDataDir, "saves"),
+            @"C:\HiveQueen-Launcher\saves"
+        }.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase);
+
+        var list = new List<(string Name, string LocalZipPath)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in dirs)
+        {
+            foreach (var zip in Directory.EnumerateFiles(dir, "*.zip", SearchOption.TopDirectoryOnly))
             {
-                var file = JsonText(entry, "name");
-                var url = JsonText(entry, "download_url");
-                if (JsonText(entry, "type") != "file" || url.Length == 0 || !file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) continue;
-                list.Add((Path.GetFileNameWithoutExtension(file), url));
+                var name = Path.GetFileNameWithoutExtension(zip);
+                if (seen.Add(name)) list.Add((name, zip));
             }
-            _autoSaveSaves = list.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            AutoSaveInfoText.Text = _autoSaveSaves.Count == 0 ? "No saves in the list yet." : "";
         }
-        catch (Exception ex)
-        {
-            _autoSaveSaves = new();
-            AutoSaveInfoText.Text = "Could not load the saves list: " + ex.Message;
-        }
+        _autoSaveSaves = list.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        AutoSaveInfoText.Text = _autoSaveSaves.Count == 0
+            ? "Modo offline: nenhum .zip local na pasta saves\\. Use 'Importar .zip Local...'."
+            : $"{_autoSaveSaves.Count} save(s) locais disponíveis (100% offline).";
         RebuildAutoSaveList();
+        return Task.CompletedTask;
     }
 
     private void RebuildAutoSaveList()
@@ -96,8 +91,20 @@ public partial class MainWindow
             if (installed.TryGetValue(AutoSaveDarner, out var d) && d == save.Name) runners.Add(AutoSaveDarner);
             if (installed.TryGetValue(AutoSaveVictory, out var v) && v == save.Name) runners.Add(AutoSaveVictory);
             if (installed.TryGetValue(AutoSaveCnf, out var c) && c == save.Name) runners.Add(AutoSaveCnf);
-            return new AutoSaveItem(save.Name, save.Url, runners.Count == 0 ? "" : "   Installed: " + string.Join(", ", runners));
+            return new AutoSaveItem(save.Name, save.LocalZipPath, runners.Count == 0 ? "" : "   Installed: " + string.Join(", ", runners));
         }).ToList();
+    }
+
+    private async void AutoSaveImportLocal_Click(object sender, RoutedEventArgs e)
+    {
+        if (_autoSaveBusy) return;
+        var dlg = new OpenFileDialog
+        {
+            Title = "Selecionar arquivo .zip de save local",
+            Filter = "Save Archive (*.zip)|*.zip"
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        await InstallLocalSaveZipAsync(Path.GetFileNameWithoutExtension(dlg.FileName), dlg.FileName);
     }
 
     private async void AutoSaveInstall_Click(object sender, RoutedEventArgs e)
@@ -105,11 +112,20 @@ public partial class MainWindow
         if (_autoSaveBusy) return;
         if (AutoSaveListBox.SelectedItem is not AutoSaveItem save)
         {
-            LocBox.Show("Choose a save in the list first.", "Auto Save", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("Escolha um save na lista ou clique em 'Importar .zip Local...'.", "Auto Save", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        await InstallLocalSaveZipAsync(save.Name, save.LocalZipPath);
+    }
+
+    private async Task InstallLocalSaveZipAsync(string saveName, string zipPath)
+    {
+        if (!File.Exists(zipPath))
+        {
+            LocBox.Show("Arquivo de save não encontrado: " + zipPath, "Auto Save", MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 
-        // 1) The first Install keeps the current saves folder of each runner as saves.old. Made only when there is none yet.
         var made = new List<string>();
         try
         {
@@ -137,13 +153,12 @@ public partial class MainWindow
                 "Auto Save", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        // 2) Which runner(s) to install the save into.
         var darnerBox = new CheckBox { Content = "Darner", IsChecked = true, Margin = new Thickness(0, 0, 0, 8), FontSize = 13, Foreground = System.Windows.Media.Brushes.White };
         var victoryBox = new CheckBox { Content = "VIctory Based Runners", IsChecked = false, Margin = new Thickness(0, 0, 0, 8), FontSize = 13, Foreground = System.Windows.Media.Brushes.White };
         var ok = new Button { Content = "Install", Style = (Style)FindResource("PatriotBlueButton"), Padding = new Thickness(18, 8, 18, 8), IsDefault = true };
         var cancel = new Button { Content = "Cancel", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(18, 8, 18, 8), IsCancel = true };
         var cnfBox = new CheckBox { Content = "CNF", IsChecked = false, Margin = new Thickness(0, 0, 0, 8), FontSize = 13, Foreground = System.Windows.Media.Brushes.White };
-        var win = NewDialog("Install save", 460, 300);
+        var win = NewDialog("Install local save", 460, 300);
         var picked = false;
         ok.Click += (_, _) =>
         {
@@ -157,7 +172,7 @@ public partial class MainWindow
         };
         win.Content = DialogLayout(new UIElement[]
         {
-            Txt("Install \"" + save.Name + "\" into:", 14, "#F8FAFC"),
+            Txt("Install \"" + saveName + "\" into:", 14, "#F8FAFC"),
             darnerBox,
             victoryBox,
             cnfBox
@@ -178,28 +193,20 @@ public partial class MainWindow
             if (targets.Count == 0) return;
         }
 
-        // 3) Download the zip and put its saves folder in place of the current one.
         _autoSaveBusy = true;
         UpdateAutoSaveButtons();
-        var zipPath = Path.Combine(Path.GetTempPath(), "AmericasLauncher-save.zip");
         var done = new List<string>();
         try
         {
-            AutoSaveInfoText.Text = "Installing " + save.Name + "...";
-            using (var resp = await NvidiaHttp.GetAsync(save.Url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
-            {
-                resp.EnsureSuccessStatusCode();
-                await using var file = File.Create(zipPath);
-                await resp.Content.CopyToAsync(file);
-            }
+            AutoSaveInfoText.Text = "Installing " + saveName + "...";
             foreach (var label in targets)
             {
                 var saves = AutoSaveSavesFolder(label)!;
                 await Task.Run(() => ReplaceSavesFolder(zipPath, saves));
-                _config.AutoSaveInstalled[label] = save.Name;
+                _config.AutoSaveInstalled[label] = saveName;
                 done.Add(label);
             }
-            AutoSaveInfoText.Text = "Installed " + save.Name + " into " + string.Join(", ", done) + ".";
+            AutoSaveInfoText.Text = "Installed " + saveName + " into " + string.Join(", ", done) + ".";
         }
         catch (Exception ex)
         {
@@ -207,7 +214,6 @@ public partial class MainWindow
         }
         finally
         {
-            try { File.Delete(zipPath); } catch { /* the temp file is removed by Windows later */ }
             if (done.Count > 0) _configService.Save(_config);
             _autoSaveBusy = false;
             UpdateAutoSaveButtons();
@@ -215,7 +221,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Asks which runner's saves to bring back. Returns the chosen labels, or null when cancelled.</summary>
     private List<string>? PickReSaveTargets(List<string> labels)
     {
         List<string>? result = null;
@@ -256,8 +261,7 @@ public partial class MainWindow
         }
         if (backups.Count == 0)
         {
-            LocBox.Show("There is no saves.old backup to bring back yet. A backup is made the first time you press Install.",
-                "Re-Save", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("There is no saves.old backup to bring back yet.", "Re-Save", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (backups.Count > 1)
@@ -299,7 +303,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Copies the saves folder to saves.old. Written under a temporary name first, so a half copy is never taken for a backup.</summary>
     private static void CopyAutoSaveBackup(string saves, string backup)
     {
         var temp = backup + ".tmp";
@@ -312,10 +315,6 @@ public partial class MainWindow
         Directory.Move(temp, backup);
     }
 
-    /// <summary>
-    /// Extracts the "saves" folder of the zip and puts it in place of the given saves folder. The zip is unpacked
-    /// beside it first, so a broken zip leaves the current saves folder as it was.
-    /// </summary>
     private static void ReplaceSavesFolder(string zipPath, string saves)
     {
         var staging = saves + ".new";
@@ -327,7 +326,6 @@ public partial class MainWindow
             using var zip = ZipFile.OpenRead(zipPath);
             foreach (var entry in zip.Entries)
             {
-                // Some zips were made on Windows and use backslashes.
                 var name = entry.FullName.Replace('\\', '/');
                 if (!name.StartsWith("saves/", StringComparison.OrdinalIgnoreCase)) continue;
                 var relative = name["saves/".Length..];

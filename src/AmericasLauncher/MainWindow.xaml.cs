@@ -18,14 +18,11 @@ public partial class MainWindow : Window
     private readonly ConfigService _configService = new();
     private readonly RunnerService _runners = new();
     private readonly LaunchService _launcher = new();
-    private readonly LauncherUpdateService _launcherUpdates = new();
     private readonly PortStatusService _portStatus = new();
     private readonly AppConfig _config;
     private readonly List<RunnerProfile> _profiles;
     private readonly List<RunnerProfile> _launchProfiles;   // _profiles without the Nvidia page runner
     private bool _portLoadedOnce;
-    private string? _latestReleaseUrl;
-    private LauncherUpdateResult? _latestUpdate;   // the newer release, when one was found
 
     private Process? _runningProcess;
     private Task<bool>? _gitAvailability;
@@ -45,14 +42,15 @@ public partial class MainWindow : Window
         BuildNvOtherSettings();
         BuildCnfSettings();
 
-        // The version always comes from the assembly (csproj / release tag), never from hard-coded text.
+        // The version always comes from the assembly (csproj), never from hard-coded text.
         var version = LauncherUpdateService.CurrentVersionString;
-        Title = "Americas Launcher";
+        Title = "HIVE QUEEN LAUNCHER";
         TitleBarText.Text = Title;
-        SidebarVersionText.Text = $"v{version}";
-        LauncherUpdateStatusText.Text = $"Current version: v{version}";
+        SidebarVersionText.Text = $"v{version} · OFFLINE BLINDADO";
+        LauncherUpdateStatusText.Text = $"v{version} — ZERO AUTO-UPDATE (Modo Offline Blindado)";
 
         _config = _configService.Load();
+        _config.AutoUpdate = false;
         _profiles = ConfigService.LoadProfiles();
         foreach (var id in CustomIds)
         {
@@ -76,7 +74,8 @@ public partial class MainWindow : Window
         RunnerBox.SelectedItem = _launchProfiles.FirstOrDefault(p => p.Id == _config.SelectedRunnerId) ?? _launchProfiles.FirstOrDefault();
         GameFolderBox.Text = _config.GameFolder;
         GameExeBox.Text = _config.GameExe;
-        AutoUpdateToggle.IsChecked = _config.AutoUpdate;
+        AutoUpdateToggle.IsChecked = false;
+        AutoUpdateToggle.IsEnabled = false;
 
         // Restore the saved launcher language.
         _languageInit = true;
@@ -86,7 +85,7 @@ public partial class MainWindow : Window
         Localizer.Apply(this);
         UseRecommendedToggle.IsChecked = _config.UseRecommended;
         UseRecommendedToggle.Content = _config.UseRecommended ? "Recommended settings: ON" : "Recommended settings: OFF";
-        AutoUpdateToggle.Content = _config.AutoUpdate ? "Auto Update: ON" : "Auto Update: OFF";
+        AutoUpdateToggle.Content = "Auto Update: OFF (LOCKED)";
         ReviewBeforeBuildToggle.IsChecked = _config.ReviewBeforeBuild;
         ApplyReviewBeforeBuild();
         UpdateMissingPathsBanner();
@@ -94,10 +93,9 @@ public partial class MainWindow : Window
         UpdateGpuState();
         UpdateCustomDirBoxes();
         EnsureLogTimer();
+        UpdateHomeSecurityStatus();
 
-
-        Loaded += (_, _) => { LoadReleaseNotes(); UpdateOneClickState(); Localizer.ApplyAll(); };   // the launcher opens on Home
-        Loaded += async (_, _) => await AutoCheckUpdateAsync();
+        Loaded += (_, _) => { LoadReleaseNotes(); UpdateOneClickState(); UpdateHomeSecurityStatus(); Localizer.ApplyAll(); };
 
         Loaded += async (_, _) => await CheckAllRunnersHealthAsync();
         UpdateRunnerLegendAndButtons(Selected);
@@ -477,35 +475,13 @@ public partial class MainWindow : Window
 
     private void SetUpdateIndicator(bool available)
     {
-        var v = available ? Visibility.Visible : Visibility.Collapsed;
-        TitleUpdateText.Visibility = v;
-        SettingsUpdateDot.Visibility = v;
+        if (TitleUpdateText != null) TitleUpdateText.Visibility = Visibility.Collapsed;
+        if (SettingsUpdateDot != null) SettingsUpdateDot.Visibility = Visibility.Collapsed;
     }
 
-    // ---- Darner page ----------------------------------------------------------------------------
+    // ---- Darner page (Offline Hardened: local build from C:\Darner-HiveQueen + SHA-256 guard) ----
 
     private static bool IsNvidiaProfile(RunnerProfile p) => string.Equals(p.Id, "nvidia", StringComparison.OrdinalIgnoreCase);
-
-    private const string NvidiaSite = "https://git.gtahub.st";
-    private const string NvidiaRepo = "TrustNo1/Darner";
-
-    // Install old always lists these three versions first, even offline. Their links are fixed here, the launcher does
-    // not read link.txt. Newest first.
-    private static readonly (string Tag, string Url)[] NvidiaBundledVersions =
-    {
-        ("v2026.12.02.03-test", "https://fluxerusercontent.com/attachments/1577726860270252033/1577946068081967106/darner.v2026.12.02.03-test.exe?ex=6b12684b&is=6b1116cb&hm=75a25f5bbe40b3c149227a6da0a6f65ba9b86e64341d61d67762530418d35949"),
-        ("v2026.12.02.02", "https://fluxerusercontent.com/attachments/1577726860270252033/1577849534250221570/darner.exe?ex=6b120e63&is=6b10bce3&hm=f2d77843c1c20f774ebf99328861a0fe63fa9b736fe962e91cb0ec1a67468a43"),
-        ("v2026.12.02.01", "https://fluxerusercontent.com/attachments/1577726860270252033/1577736132261576705/darner.exe?ex=6b11a4c6&is=6b105346&hm=9b58ddccadfeb75327e40f28155650c1e674093461dfc9018423ca5d6406398f"),
-    };
-
-    private static readonly System.Net.Http.HttpClient NvidiaHttp = CreateNvidiaHttp();
-
-    private static System.Net.Http.HttpClient CreateNvidiaHttp()
-    {
-        var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(15) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("AmericasLauncher");
-        return client;
-    }
 
     private string NvidiaExe => string.IsNullOrWhiteSpace(_config.NvidiaFolder) ? "" : Path.Combine(_config.NvidiaFolder, "darner.exe");
 
@@ -522,11 +498,14 @@ public partial class MainWindow : Window
         if (NvidiaStatusText == null) return;
         var installed = NvidiaInstalled;
         if (!_nvidiaBusy)
+        {
+            var sha = installed ? SecurityService.ComputeSha256(NvidiaExe)[..12] + "..." : "";
             NvidiaStatusText.Text = installed
-                ? $"Installed: {NvidiaExe}" + (string.IsNullOrEmpty(_config.NvidiaTag) ? "" : $" (release {_config.NvidiaTag})")
-                : "Not installed yet. Click Install.";
-        NvidiaInstallButton.IsEnabled = !_nvidiaBusy && !_nvidiaRunning;
-        NvidiaCheckButton.IsEnabled = !_nvidiaBusy && installed;
+                ? $"Local ativo: {NvidiaExe} (SHA-256: {sha}) · Fonte: {_config.DarnerSourceDir}"
+                : $"darner.exe não encontrado. Compile localmente a partir de {_config.DarnerSourceDir} ou aponte uma pasta local.";
+        }
+        if (NvidiaBuildLocalButton != null) NvidiaBuildLocalButton.IsEnabled = !_nvidiaBusy && !_nvidiaRunning;
+        if (NvidiaPinHashButton != null) NvidiaPinHashButton.IsEnabled = !_nvidiaBusy && installed;
         NvidiaFramegenButton.IsEnabled = !_nvidiaBusy && !_nvidiaRunning && installed;
         NvidiaStopButton.IsEnabled = _nvidiaRunning;
         NvidiaPreloadButton.IsEnabled = !_nvidiaBusy && !_nvidiaRunning && installed;
@@ -534,75 +513,33 @@ public partial class MainWindow : Window
 
     private void NvidiaLog(string msg) => _nvidiaLogQueue.Enqueue(msg);
 
-    /// <summary>Reads a JSON answer of the Darner releases API (on the release host).</summary>
-    private static async Task<System.Text.Json.JsonElement> GetNvidiaApiAsync(string path)
-    {
-        using var resp = await NvidiaHttp.GetAsync($"{NvidiaSite}/api/v1/repos/{NvidiaRepo}/{path}");
-        resp.EnsureSuccessStatusCode();
-        using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-        return doc.RootElement.Clone();
-    }
+    private async void NvidiaBuildLocal_Click(object sender, RoutedEventArgs e) => await BuildLocalDarnerAsync();
 
-    /// <summary>The download link of a release's darner.exe ("" when the release has none).</summary>
-    private static string DarnerAssetUrl(System.Text.Json.JsonElement release)
+    private void NvidiaSelectRepo_Click(object sender, RoutedEventArgs e)
     {
-        if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != System.Text.Json.JsonValueKind.Array) return "";
-        var fallback = "";
-        foreach (var asset in assets.EnumerateArray())
+        NvidiaGearMenu.IsOpen = false;
+        var dlg = new OpenFolderDialog
         {
-            var name = JsonText(asset, "name");
-            var url = JsonText(asset, "browser_download_url");
-            if (string.Equals(name, "darner.exe", StringComparison.OrdinalIgnoreCase)) return url;
-            if (fallback.Length == 0 && name.StartsWith("darner", StringComparison.OrdinalIgnoreCase)
-                && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) fallback = url;
-        }
-        return fallback;
+            Title = "Selecionar repositório local Darner-HiveQueen",
+            InitialDirectory = Directory.Exists(_config.DarnerSourceDir) ? _config.DarnerSourceDir : @"C:\"
+        };
+        if (dlg.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dlg.FolderName)) return;
+        _config.DarnerSourceDir = dlg.FolderName;
+        _configService.Save(_config);
+        UpdateNvidiaState();
     }
 
-    /// <summary>Install last / Check for updates: the newest release on the release host and its darner.exe.</summary>
-    private static async Task<(string Tag, string Url)> GetLatestNvidiaAsync()
+    private void NvidiaPinHash_Click(object sender, RoutedEventArgs e)
     {
-        var release = await GetNvidiaApiAsync("releases/latest");
-        var tag = JsonText(release, "tag_name");
-        var url = DarnerAssetUrl(release);
-        if (tag.Length == 0 || url.Length == 0)
-            throw new InvalidOperationException("the latest release has no darner.exe.");
-        return (tag, url);
+        if (!NvidiaInstalled) return;
+        var sha = SecurityService.RegisterBinary("darner", NvidiaExe, "local-manual");
+        NvidiaLog($"[SHA-256] Registrado darner ({NvidiaExe}): {sha}");
+        NvidiaStatusText.Text = $"SHA-256 registrado: {sha[..16]}...";
     }
-
-    /// <summary>
-    /// Install old: the three bundled versions first, then every other release with a darner.exe on the release host.
-    /// If the release host cannot be read, the bundled versions are still returned, with the reason in <paramref name="warning"/>.
-    /// </summary>
-    private static async Task<(List<(string Tag, string Url)> Versions, string? Warning)> GetNvidiaLinksAsync()
-    {
-        var list = new List<(string Tag, string Url)>(NvidiaBundledVersions);
-        string? warning = null;
-        var seen = new HashSet<string>(list.Select(v => v.Tag), StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            var releases = await GetNvidiaApiAsync("releases?limit=50");
-            if (releases.ValueKind == System.Text.Json.JsonValueKind.Array)
-                foreach (var release in releases.EnumerateArray())
-                {
-                    var tag = JsonText(release, "tag_name");
-                    var url = DarnerAssetUrl(release);
-                    if (tag.Length == 0 || url.Length == 0 || !seen.Add(tag)) continue;
-                    list.Add((tag, url));
-                }
-        }
-        catch (Exception ex)
-        {
-            warning = ex.Message;
-        }
-        return (list, warning);
-    }
-
-    private void NvidiaInstall_Click(object sender, RoutedEventArgs e) => NvidiaInstallMenu.IsOpen = true;
 
     private void NvidiaGear_Click(object sender, RoutedEventArgs e) => NvidiaGearMenu.IsOpen = true;
 
-    /// <summary>Gear > Delete darner.exe in folder: removes the darner.exe of the folder chosen at Install.</summary>
+    /// <summary>Gear > Delete darner.exe in folder: removes the darner.exe of the folder chosen.</summary>
     private void NvidiaDeleteExe_Click(object sender, RoutedEventArgs e)
     {
         NvidiaGearMenu.IsOpen = false;
@@ -614,7 +551,7 @@ public partial class MainWindow : Window
         var exe = NvidiaExe;
         if (exe == "" || !File.Exists(exe))
         {
-            LocBox.Show("There is no darner.exe to delete yet. Install the runner first.", "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("There is no darner.exe to delete yet.", "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         try
@@ -644,7 +581,7 @@ public partial class MainWindow : Window
         var exe = NvidiaExe;
         if (exe == "" && !Directory.Exists(localDarner))
         {
-            LocBox.Show("There is nothing to delete yet. Install the runner first.", "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("There is nothing to delete yet.", "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (LocBox.Show("This deletes darner.exe and the whole folder " + localDarner + ", including its settings, cache, NVIDIA files and any Darner saves. Continue?",
@@ -656,7 +593,7 @@ public partial class MainWindow : Window
             if (exe != "" && File.Exists(exe + ".part")) File.Delete(exe + ".part");
             RunnerService.DeleteDirectorySafe(localDarner);
             _config.NvidiaTag = "";
-            _config.AutoSaveInstalled.Remove(AutoSaveDarner);   // its saves are gone, so Auto Save stops saying "Installed: Darner"
+            _config.AutoSaveInstalled.Remove(AutoSaveDarner);
             _configService.Save(_config);
             RebuildAutoSaveList();
         }
@@ -668,116 +605,6 @@ public partial class MainWindow : Window
         LoadNvidiaSettings();
     }
 
-    private async void NvidiaInstallLast_Click(object sender, RoutedEventArgs e)
-    {
-        NvidiaInstallMenu.IsOpen = false;
-        await NvidiaInstallAsync(null, null);
-    }
-
-    private async void NvidiaInstallOld_Click(object sender, RoutedEventArgs e)
-    {
-        NvidiaInstallMenu.IsOpen = false;
-        await ShowNvidiaOldReleasesAsync();
-    }
-
-    /// <summary>Downloads darner.exe into a folder the user picks. No tag = the newest release; else that release's file.</summary>
-    private async Task NvidiaInstallAsync(string? releaseTag, string? downloadUrl)
-    {
-        if (_nvidiaBusy || _nvidiaRunning) return;
-
-        // Asked only the first time: later updates reuse the folder darner.exe was saved in.
-        string folder;
-        if (!string.IsNullOrWhiteSpace(_config.NvidiaFolder) && Directory.Exists(_config.NvidiaFolder))
-        {
-            folder = _config.NvidiaFolder;
-        }
-        else
-        {
-            LocBox.Show(
-                "darner.exe must be downloaded into the folder where your game files and the game's exe are " +
-                "(the folder that contains game_scarlett_master.exe).\n\nNext, choose that folder.",
-                "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
-
-            var dlg = new OpenFolderDialog
-            {
-                Title = Localizer.T("Choose the folder with your game files and exe"),
-                InitialDirectory = Directory.Exists(_config.GameFolder) ? _config.GameFolder : ""
-            };
-            if (dlg.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dlg.FolderName)) return;
-            folder = dlg.FolderName;
-        }
-
-        var target = Path.Combine(folder, "darner.exe");
-        var part = target + ".part";
-        _nvidiaBusy = true;
-        UpdateNvidiaState();
-        NvidiaStatusText.Text = "Downloading darner.exe...";
-        NvidiaLog(releaseTag == null
-            ? $"Downloading the newest darner.exe from {NvidiaSite}/{NvidiaRepo}/releases ..."
-            : $"Downloading darner.exe of release {releaseTag} from {NvidiaSite}/{NvidiaRepo}/releases ...");
-        try
-        {
-            var tag = releaseTag ?? "";
-            string exeUrl;
-            if (releaseTag == null)
-            {
-                // Install last: the tag and the download link come from link.txt.
-                var latest = await GetLatestNvidiaAsync();
-                tag = latest.Tag;
-                exeUrl = latest.Url;
-            }
-            else
-            {
-                // Install old: only the darner.exe file of the chosen release (never a zip).
-                exeUrl = downloadUrl ?? $"{NvidiaSite}/{NvidiaRepo}/releases/download/{tag}/darner.exe";
-            }
-            using (var resp = await NvidiaHttp.GetAsync(exeUrl,
-                       System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
-            {
-                resp.EnsureSuccessStatusCode();
-                var total = resp.Content.Headers.ContentLength ?? 0;
-                await using var input = await resp.Content.ReadAsStreamAsync();
-                await using var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None);
-                var buffer = new byte[81920];
-                long done = 0;
-                var lastShown = DateTime.MinValue;
-                int n;
-                while ((n = await input.ReadAsync(buffer)) > 0)
-                {
-                    await output.WriteAsync(buffer.AsMemory(0, n));
-                    done += n;
-                    if (DateTime.UtcNow - lastShown > TimeSpan.FromMilliseconds(300))
-                    {
-                        lastShown = DateTime.UtcNow;
-                        NvidiaStatusText.Text = total > 0
-                            ? $"Downloading darner.exe... {done * 100 / total}%"
-                            : $"Downloading darner.exe... {done / 1048576} MB";
-                    }
-                }
-            }
-            File.Move(part, target, overwrite: true);
-
-            _config.NvidiaFolder = folder;
-            _config.NvidiaTag = tag;
-            _configService.Save(_config);
-            NvidiaLog($"Downloaded: {target}" + (tag.Length > 0 ? $" (release {tag})" : ""));
-        }
-        catch (Exception ex)
-        {
-            try { if (File.Exists(part)) File.Delete(part); } catch { /* ignore */ }
-            NvidiaLog("Install failed: " + ex.Message);
-            NvidiaStatusText.Text = "Install failed: " + ex.Message;
-        }
-        finally
-        {
-            _nvidiaBusy = false;
-            UpdateNvidiaState();
-        }
-    }
-
-    /// <summary>Gear > Check manually added exe: uses a darner.exe the user put in place, as if it had been downloaded.
-    /// Its release is found by its SHA-256 among all releases (asset digest or a hash in the release notes); when no
-    /// release has that hash, the version is "unknown".</summary>
     /// <summary>Gear > Change folder: sets the folder darner.exe is kept in. Nothing is downloaded or moved.</summary>
     private void NvidiaChangeFolder_Click(object sender, RoutedEventArgs e)
     {
@@ -798,11 +625,11 @@ public partial class MainWindow : Window
         _config.NvidiaFolder = dlg.FolderName;
         _configService.Save(_config);
         if (!File.Exists(NvidiaExe))
-            LocBox.Show("No darner.exe is in that folder yet. Click Install to download it there.", "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("No darner.exe is in that folder yet. Compile locally or place darner.exe there.", "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
         UpdateNvidiaState();
     }
 
-    private async void NvidiaCheckManual_Click(object sender, RoutedEventArgs e)
+    private void NvidiaCheckManual_Click(object sender, RoutedEventArgs e)
     {
         NvidiaGearMenu.IsOpen = false;
         if (_nvidiaBusy || _nvidiaRunning)
@@ -810,11 +637,12 @@ public partial class MainWindow : Window
             LocBox.Show("Wait until darner has finished.", "Darner", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var dlg = new Microsoft.Win32.OpenFileDialog
+        var dlg = new OpenFileDialog
         {
             Title = Localizer.T("Choose the darner.exe you added yourself"),
             Filter = "darner.exe|darner.exe",
-            InitialDirectory = Directory.Exists(_config.NvidiaFolder) ? _config.NvidiaFolder : ""
+            InitialDirectory = Directory.Exists(_config.NvidiaFolder) ? _config.NvidiaFolder
+                : Directory.Exists(_config.GameFolder) ? _config.GameFolder : ""
         };
         if (dlg.ShowDialog(this) != true) return;
 
@@ -825,101 +653,27 @@ public partial class MainWindow : Window
             return;
         }
 
-        _nvidiaBusy = true;
-        UpdateNvidiaState();
-        NvidiaStatusText.Text = "Checking darner.exe against all releases...";
-        string tag = "unknown";
-        string? problem = null;
-        try
-        {
-            using (var fs = File.OpenRead(path))
-            {
-                var hash = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs)).ToLowerInvariant();
-                tag = await FindNvidiaReleaseByHashAsync(hash) ?? "unknown";
-            }
-        }
-        catch (Exception ex)
-        {
-            problem = ex.Message;
-        }
-        finally
-        {
-            _nvidiaBusy = false;
-        }
-        if (problem != null)
-        {
-            LocBox.Show("Could not check the release page: " + problem, "Darner", MessageBoxButton.OK, MessageBoxImage.Warning);
-            tag = "unknown";
-        }
-
+        var hash = SecurityService.RegisterBinary("darner", path, "local-manual");
         _config.NvidiaFolder = Path.GetDirectoryName(path)!;
-        _config.NvidiaTag = tag;
+        _config.NvidiaTag = "local-manual";
         _configService.Save(_config);
+        NvidiaLog($"[SHA-256] darner.exe registrado: {path} -> {hash}");
         if (!File.Exists(Path.Combine(_config.NvidiaFolder, "game_scarlett_master.exe")))
             LocBox.Show("darner.exe is set. Note: game_scarlett_master.exe was not found in that folder; darner must be in the game's folder.",
                 "Darner", MessageBoxButton.OK, MessageBoxImage.Warning);
         UpdateNvidiaState();
     }
 
-    /// <summary>
-    /// The release tag whose darner.exe has this SHA-256: from the asset's digest ("sha256:&lt;hex&gt;") or a hash in the
-    /// release notes. Reads every page of the releases. Null when no release has it.
-    /// </summary>
-    private static async Task<string?> FindNvidiaReleaseByHashAsync(string sha256)
-    {
-        for (var page = 1; page <= 50; page++)
-        {
-            var releases = await GetNvidiaApiAsync($"releases?limit=50&page={page}");
-            if (releases.ValueKind != System.Text.Json.JsonValueKind.Array) break;
-            var count = 0;
-            foreach (var release in releases.EnumerateArray())
-            {
-                count++;
-                var tag = JsonText(release, "tag_name");
-                if (tag.Length == 0) continue;
-                if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
-                    foreach (var asset in assets.EnumerateArray())
-                    {
-                        var digest = JsonText(asset, "digest");
-                        if (digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
-                            && string.Equals(digest[7..], sha256, StringComparison.OrdinalIgnoreCase))
-                            return tag;
-                    }
-                if (JsonText(release, "body").Contains(sha256, StringComparison.OrdinalIgnoreCase)) return tag;
-            }
-            if (count < 50) break;
-        }
-        return null;
-    }
-
-    private async void NvidiaCheck_Click(object sender, RoutedEventArgs e)
-    {
-        _nvidiaBusy = true;
-        UpdateNvidiaState();
-        NvidiaStatusText.Text = "Checking for updates...";
-        string message;
-        try
-        {
-            var latest = (await GetLatestNvidiaAsync()).Tag;
-            if (latest.Length == 0) message = "Could not read the latest release.";
-            else if (string.IsNullOrEmpty(_config.NvidiaTag)) message = $"Latest release: {latest}. The installed version is unknown: click Install to update.";
-            else if (string.Equals(_config.NvidiaTag, "unknown", StringComparison.OrdinalIgnoreCase)) message = $"The installed version is unknown. Latest release: {latest}. Click Install to get it.";
-            else if (string.Equals(latest, _config.NvidiaTag, StringComparison.OrdinalIgnoreCase)) message = $"Up to date (release {latest}).";
-            else message = $"An update is available ({_config.NvidiaTag} -> {latest}). Click Install to update.";
-        }
-        catch
-        {
-            message = "Could not check (offline?).";
-        }
-        _nvidiaBusy = false;
-        UpdateNvidiaState();
-        NvidiaStatusText.Text = message;
-    }
-
     private async void NvidiaFramegen_Click(object sender, RoutedEventArgs e)
     {
-        if (!NvidiaInstalled || _nvidiaRunning) return;
+        if (!NvidiaInstalled || _nvidiaRunning || _nvidiaBusy) return;
         var exe = NvidiaExe;
+
+        if (!SecurityService.VerifyBinaryBeforeLaunch(this, "darner", exe, "local-darner", NvidiaLog))
+            return;
+        if (!SecurityService.ScanThirdPartyBinariesAndWarn(this, _config.GameFolder, Path.GetDirectoryName(exe), NvidiaLog))
+            return;
+
         var cts = new CancellationTokenSource();
         _nvidiaCts = cts;
         _nvidiaRunning = true;
@@ -1446,10 +1200,10 @@ public partial class MainWindow : Window
 
     private async void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (LaunchView == null || PortStatusView == null || SettingsView == null || NvidiaView == null || FoxHoundView == null || ReVIctoryView == null || CnfView == null || HomeView == null || SaveView == null || ModsView == null) return;
-        FlushLaunchOptionsSave();   // an edit made just before leaving Settings is saved
+        if (LaunchView == null || PortStatusView == null || SettingsView == null || NvidiaView == null || FoxHoundView == null || ReVIctoryView == null || CnfView == null || HomeView == null || SaveView == null || ModsView == null || InspectorView == null) return;
+        FlushLaunchOptionsSave();
         HomeView.Visibility = HomeNavButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        if (HomeNavButton.IsChecked == true) { LoadReleaseNotes(); UpdateOneClickState(); }
+        if (HomeNavButton.IsChecked == true) { LoadReleaseNotes(); UpdateOneClickState(); UpdateHomeSecurityStatus(); }
         SaveView.Visibility = SaveNavButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (SaveNavButton.IsChecked == true) { RefreshSavePage(); RefreshVictorySavePage(); _ = RefreshAutoSaveListAsync(); }
         ModsView.Visibility = ModsNavButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -1464,6 +1218,8 @@ public partial class MainWindow : Window
         CnfView.Visibility = CnfNavButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (CnfNavButton.IsChecked == true) { UpdateCnfState(); LoadCnfSettings(); }
         if (ReVIctoryNavButton.IsChecked == true) UpdateReVIctoryState();
+        InspectorView.Visibility = InspectorNavButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (InspectorNavButton.IsChecked == true) InitInspectorIfNeeded();
         PortStatusView.Visibility = PortStatusNavButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SettingsView.Visibility = SettingsNavButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (Localizer.Translating) Localizer.ApplyAll();
@@ -1905,170 +1661,61 @@ public partial class MainWindow : Window
 
     private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
     {
-        Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
         e.Handled = true;
     }
 
-    private async void PortRefresh_Click(object sender, RoutedEventArgs e) => await LoadPortStatusAsync();
+    private void PortRefresh_Click(object sender, RoutedEventArgs e) => _ = LoadPortStatusAsync();
 
     private async Task LoadPortStatusAsync()
     {
-        PortRefreshButton.IsEnabled = false;
-        PortUpdatedText.Text = "Loading...";
-        try
-        {
-            var report = await _portStatus.FetchAsync();
-            var leader = report.Leader;
-            PortUpdatedText.Text = string.IsNullOrWhiteSpace(report.UpdatedAt) ? "Updated" : $"Updated: {report.UpdatedAt}";
-            PortLeaderNameText.Text = leader?.Name ?? "-";
-            PortOverallScoreText.Text = leader == null ? "--%" : leader.ScoreText;
-            PortOverallProgressBar.Value = leader?.Score ?? 0;
-            PortTop3Text.Text = $"Top 3 avg: {report.Top3Average:0.0}% · Reached: {leader?.Reached ?? "-"}";
-            PortRaceList.ItemsSource = report.Race;
-        }
-        catch (Exception ex)
-        {
-            PortUpdatedText.Text = "Failed to load: " + ex.Message;
-        }
-        finally
-        {
-            PortRefreshButton.IsEnabled = true;
-        }
+        var report = await _portStatus.FetchAsync();
+        PortUpdatedText.Text = report.UpdatedAt;
+        PortLeaderNameText.Text = "Modo Offline Blindado — Consultas remotas desativadas";
+        PortOverallScoreText.Text = "OFFLINE";
+        PortOverallProgressBar.Value = 0;
+        PortTop3Text.Text = "Sem tráfego de rede externo";
+        PortRaceList.ItemsSource = report.Race;
     }
 
-    private void PortReport_Click(object sender, RoutedEventArgs e) => OpenSite(PortStatusService.SiteUrl);
+    private void PortReport_Click(object sender, RoutedEventArgs e) =>
+        LocBox.Show(this, "Modo Offline Blindado: links externos desativados.", "Hive Queen", MessageBoxButton.OK, MessageBoxImage.Information);
 
-    private void PortRepo_Click(object sender, RoutedEventArgs e)
+    private void PortRepo_Click(object sender, RoutedEventArgs e) { }
+
+    private void CheckLauncherUpdate_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Button { Tag: string url } && url.Length > 0) OpenSite(url);
+        SetUpdateIndicator(false);
+        LauncherUpdateStatusText.Text = $"v{LauncherUpdateService.CurrentVersionString} — ZERO AUTO-UPDATE (Modo Offline Blindado)";
+        LauncherUpdateStatusText.Foreground = Brushes.LimeGreen;
     }
 
-    private static void OpenSite(string url)
+    private void OpenRelease_Click(object sender, RoutedEventArgs e) { }
+
+    private void UpdateHomeSecurityStatus()
     {
-        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (Exception ex) { LocBox.Show("Could not open browser: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error); }
+        if (HomeSecurityStatusText == null) return;
+        var manifest = SecurityService.LoadManifest();
+        var darnerStatus = manifest.TryGetValue("darner", out var d) ? d.Sha256[..12] + "..." : "não registrado";
+        var cnfStatus = manifest.TryGetValue("cnf-larp", out var c) ? c.Sha256[..12] + "..." : "não registrado";
+        HomeSecurityStatusText.Text =
+            $"OFFLINE BLINDADO · ZERO AUTO-UPDATE · SHA-256 ATIVO\n" +
+            $"Darner pinned: {darnerStatus}   |   CNF larp pinned: {cnfStatus}\n" +
+            $"Manifesto: {SecurityService.ManifestPath}";
     }
 
-    private async void CheckLauncherUpdate_Click(object sender, RoutedEventArgs e)
+    private void OpenInspector_Click(object sender, RoutedEventArgs e)
     {
-        CheckLauncherUpdateButton.IsEnabled = false;
-        OpenReleaseButton.Visibility = Visibility.Collapsed;
-        LauncherUpdateStatusText.Text = "Checking for updates...";
-        LauncherUpdateStatusText.Foreground = Brushes.LightSlateGray;
-
-        try
-        {
-            var res = await _launcherUpdates.CheckForUpdateAsync();
-            SetUpdateIndicator(res.IsUpdateAvailable);
-            LauncherUpdateStatusText.Text = res.Message;
-            LauncherUpdateStatusText.Foreground = res.IsUpdateAvailable
-                ? Brushes.Orange
-                : res.HasRelease ? Brushes.LimeGreen : Brushes.LightSlateGray;
-
-            _latestReleaseUrl = res.ReleaseUrl;
-            _latestUpdate = res.IsUpdateAvailable ? res : null;
-            OpenReleaseButton.Content = CanInstall(res) ? "Update Now" : "Open Release";
-            OpenReleaseButton.Visibility = res.IsUpdateAvailable &&
-                (!string.IsNullOrWhiteSpace(res.DownloadUrl) || !string.IsNullOrWhiteSpace(res.ReleaseUrl))
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-        }
-        catch (Exception ex)
-        {
-            LauncherUpdateStatusText.Text = "Could not check for updates: " + ex.Message;
-            LauncherUpdateStatusText.Foreground = Brushes.IndianRed;
-        }
-        finally
-        {
-            CheckLauncherUpdateButton.IsEnabled = true;
-        }
+        if (InspectorNavButton != null) InspectorNavButton.IsChecked = true;
     }
 
-    private async void OpenRelease_Click(object sender, RoutedEventArgs e)
+    private void OpenDarnerNav_Click(object sender, RoutedEventArgs e)
     {
-        if (_latestUpdate is { } update && CanInstall(update))
-        {
-            CheckLauncherUpdateButton.IsEnabled = false;
-            OpenReleaseButton.IsEnabled = false;
-            try
-            {
-                await _launcherUpdates.DownloadAndApplyUpdateAsync(
-                    update,
-                    msg => Dispatcher.Invoke(() => LauncherUpdateStatusText.Text = msg));
-                Application.Current.Shutdown();
-            }
-            catch (Exception ex)
-            {
-                LauncherUpdateService.LogProblem($"manual update to {update.LatestVersion} failed: " + ex);
-                LauncherUpdateStatusText.Text = "Update failed: " + ex.Message;
-                LauncherUpdateStatusText.Foreground = Brushes.IndianRed;
-                CheckLauncherUpdateButton.IsEnabled = true;
-                OpenReleaseButton.IsEnabled = true;
-            }
-            return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(_latestReleaseUrl))
-            Process.Start(new ProcessStartInfo(_latestReleaseUrl) { UseShellExecute = true });
+        if (NvidiaNavButton != null) NvidiaNavButton.IsChecked = true;
     }
 
-    /// <summary>"Update Now" installs in place; a release without its zip yet, or a development build, opens the page.</summary>
-    private static bool CanInstall(LauncherUpdateResult res) =>
-        res.IsUpdateAvailable && !string.IsNullOrWhiteSpace(res.DownloadUrl) && LauncherUpdateService.CanSelfUpdate;
-
-    private async Task AutoCheckUpdateAsync()
+    private void OpenCnfNav_Click(object sender, RoutedEventArgs e)
     {
-        // Auto Update ON: the new version is downloaded and installed right away, no click needed.
-        // A failed check (no network yet, GitHub busy) is tried once more.
-        for (var attempt = 1; attempt <= 2; attempt++)
-        {
-            try
-            {
-                var res = await _launcherUpdates.CheckForUpdateAsync();
-                SetUpdateIndicator(res.IsUpdateAvailable);
-                if (res.IsUpdateAvailable) { _latestReleaseUrl = res.ReleaseUrl; _latestUpdate = res; }
-                // A development build (run from the source tree) never installs over its own build output.
-                if (_config.AutoUpdate && res.IsUpdateAvailable && LauncherUpdateService.CanSelfUpdate)
-                {
-                    if (string.IsNullOrWhiteSpace(res.DownloadUrl))
-                    {
-                        LauncherUpdateStatusText.Text = $"Update {res.LatestVersion} found, but its download is not ready yet.";
-                        LauncherUpdateService.LogProblem($"auto update: {res.LatestVersion} has no zip asset yet");
-                        return;
-                    }
-                    AutoUpdateBannerText.Text = $"Updating to {res.LatestVersion}... the launcher restarts by itself.";
-                    AutoUpdateBanner.Visibility = Visibility.Visible;
-                    try
-                    {
-                        await _launcherUpdates.DownloadAndApplyUpdateAsync(res, msg => Dispatcher.Invoke(() =>
-                        {
-                            AutoUpdateBannerText.Text = $"Updating to {res.LatestVersion}: {msg}";
-                            LauncherUpdateStatusText.Text = msg;
-                        }));
-                    }
-                    catch
-                    {
-                        AutoUpdateBanner.Visibility = Visibility.Collapsed;
-                        throw;
-                    }
-                    Application.Current.Shutdown();
-                }
-                return;
-            }
-            catch (Exception ex)
-            {
-                // Silent on startup, but written to %LocalAppData%\AmericasLauncher\update.log
-                LauncherUpdateService.LogProblem($"startup update check failed (attempt {attempt}): " + ex.Message);
-                if (attempt == 2) { LauncherUpdateStatusText.Text = "Auto Update failed: " + ex.Message; return; }
-                await Task.Delay(TimeSpan.FromSeconds(3));
-            }
-        }
-    }
-
-    private void Coffee_Click(object sender, RoutedEventArgs e)
-    {
-        try { Process.Start(new ProcessStartInfo("https://buymeacoffee.com/americaslauncher") { UseShellExecute = true }); }
-        catch (Exception ex) { LocBox.Show("Could not open browser: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error); }
+        if (CnfNavButton != null) CnfNavButton.IsChecked = true;
     }
 
     private bool _languageInit;
@@ -2089,9 +1736,11 @@ public partial class MainWindow : Window
 
     private void AutoUpdate_Changed(object sender, RoutedEventArgs e)
     {
-        var enabled = AutoUpdateToggle.IsChecked == true;
-        AutoUpdateToggle.Content = enabled ? "Auto Update: ON" : "Auto Update: OFF";
-        _config.AutoUpdate = enabled;
+        if (AutoUpdateToggle == null) return;
+        AutoUpdateToggle.IsChecked = false;
+        AutoUpdateToggle.IsEnabled = false;
+        AutoUpdateToggle.Content = "Auto Update: OFF (LOCKED)";
+        _config.AutoUpdate = false;
         _configService.Save(_config);
     }
 
@@ -2122,51 +1771,41 @@ public partial class MainWindow : Window
     /// <summary>One line of the Runners card: the runner's name, its address and the page it opens.</summary>
     private sealed record RunnerLink(string Name, string Description, string Url);
 
-    /// <summary>Custom Runners first, then Darner, FoxHound, ReVIctory, CNF, Leila and VIctory - SandBar.</summary>
+    /// <summary>Local hardened repositories and configured Custom Runners.</summary>
     private List<RunnerLink> BuildRunnerLinks()
     {
-        var links = new List<RunnerLink>();
+        var links = new List<RunnerLink>
+        {
+            new("Darner (Hive Queen Hardened)", _config.DarnerSourceDir, _config.DarnerSourceDir),
+            new("CNF-Larp (Hive Queen Hardened)", _config.CnfSourceDir, _config.CnfSourceDir),
+            new("Hive Queen Launcher", @"C:\HiveQueen-Launcher", @"C:\HiveQueen-Launcher")
+        };
         foreach (var p in _profiles.Where(p => p.IsCustom))
         {
             var url = (p.GitUrl ?? "").Trim();
-            links.Add(new RunnerLink(p.Name, url.Length == 0 ? "No GitHub URL set yet. Set it in Custom Runners above." : url, url));
+            links.Add(new RunnerLink(p.Name, url.Length == 0 ? "No repository set yet." : url, url));
         }
-        foreach (var (name, url) in new[]
-        {
-            ("Darner", "https://git.gtahub.st/TrustNo1/Darner"),
-            ("FoxHound", FoxHoundPage),
-            ("ReVIctory", "https://github.com/ReTerryDavis/ReVIctory"),
-            ("CNF", CnfPage),
-            ("Leila", "https://github.com/tshadofr/Leila"),
-            ("VIctory - SandBar", "https://github.com/SandBar-developer/VIctory-SandBar"),
-        })
-            links.Add(new RunnerLink(name, url, url));
         return links;
     }
 
-    /// <summary>Rebuilt each time the card opens, so a custom URL or name set since then shows.</summary>
     private void RunnersExpander_Expanded(object sender, RoutedEventArgs e) =>
         RunnersDirectoryList.ItemsSource = BuildRunnerLinks();
 
     private void OpenRunnerGithub_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not System.Windows.Controls.Button { Tag: RunnerLink link }) return;
-        var url = link.Url.Trim();
-        if (string.IsNullOrWhiteSpace(url))
+        var target = link.Url.Trim();
+        if (string.IsNullOrWhiteSpace(target))
         {
-            LocBox.Show("No GitHub URL is set for this runner yet.", "Runners", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("No path or URL is set for this runner yet.", "Runners", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (url.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
-            url = url[..^4];
-        try
+        if (Directory.Exists(target))
         {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            OpenFolder(target);
+            return;
         }
-        catch (Exception ex)
-        {
-            LocBox.Show("Could not open browser: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        LocBox.Show("Modo Offline Blindado: abertura automática de URLs externas desativada.\nAlvo: " + target, "Runners", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     /// <summary>
@@ -2468,7 +2107,7 @@ public partial class MainWindow : Window
     private async void Install_Click(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } profile) return;
-        if (IsLeila(profile)) { await LeilaInstallAsync(null, null); return; }   // prebuilt: nothing is built
+        if (IsLeila(profile)) { LeilaInstallLast_Click(sender, e); return; }
         SetBusy(true);
         try
         {
@@ -2539,6 +2178,12 @@ public partial class MainWindow : Window
             Log("The game exe must be inside the selected game folder.");
             return;
         }
+
+        var runnerExe = RunnerService.ExePath(profile);
+        if (!SecurityService.VerifyBinaryBeforeLaunch(this, $"runner-{profile.Id}", runnerExe, "local-runner", Log))
+            return;
+        if (!SecurityService.ScanThirdPartyBinariesAndWarn(this, _config.GameFolder, Path.GetDirectoryName(runnerExe), Log))
+            return;
 
         // Tell the player what changed before the game starts; Cancel keeps the game from starting.
         var notice = LocBox.Show(

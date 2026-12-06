@@ -106,8 +106,8 @@ public partial class MainWindow
         OneClickSetupButton.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
         OneClickCheckButton.Visibility = OneClickBuildButton.Visibility = OneClickPlayButton.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         OneClickCheckButton.Content = _oneClickUpdateReady ? "Update" : "Check Update";
-        OneClickBuildButton.IsEnabled = has && !nvidia;
-        OneClickBuildButton.ToolTip = nvidia ? "Darner has nothing to build: Update downloads darner.exe." : null;
+        OneClickBuildButton.IsEnabled = has;
+        OneClickBuildButton.ToolTip = nvidia ? "Compila C:\\Darner-HiveQueen localmente e registra SHA-256." : null;
         OneClickChangeButton.IsEnabled = has;
         OneClickDeleteButton.IsEnabled = has;
         if (!has) OneClickStatusText.Text = "";
@@ -271,12 +271,12 @@ public partial class MainWindow
             if (IsNvidiaProfile(p))
             {
                 NvidiaNavButton.IsChecked = true;
-                NvidiaInstall_Click(this, new RoutedEventArgs());
+                await BuildLocalDarnerAsync();
             }
             else
             {
                 RunnerBox.SelectedItem = _launchProfiles.FirstOrDefault(x => x.Id == p.Id);
-                LaunchNavButton.IsChecked = true;   // the log is on the Launch page
+                LaunchNavButton.IsChecked = true;
                 if (_config.ReviewBeforeBuild) UpdateSource_Click(this, new RoutedEventArgs());
                 else Install_Click(this, new RoutedEventArgs());
             }
@@ -284,19 +284,20 @@ public partial class MainWindow
         }
 
         OneClickCheckButton.IsEnabled = false;
-        OneClickStatusText.Text = "Checking...";
+        OneClickStatusText.Text = "Verificando...";
         try
         {
             if (IsNvidiaProfile(p))
             {
-                if (!NvidiaInstalled) { _oneClickUpdateReady = true; OneClickStatusText.Text = "darner.exe is not downloaded yet. Press Update."; }
+                if (!NvidiaInstalled)
+                {
+                    _oneClickUpdateReady = true;
+                    OneClickStatusText.Text = "darner.exe não encontrado. Clique em Update/Build para compilar localmente.";
+                }
                 else
                 {
-                    var latest = (await GetLatestNvidiaAsync()).Tag;
-                    if (latest.Length == 0) OneClickStatusText.Text = "Could not read the latest release.";
-                    else if (!string.Equals(latest, _config.NvidiaTag, StringComparison.OrdinalIgnoreCase))
-                    { _oneClickUpdateReady = true; OneClickStatusText.Text = $"A new release is available ({latest}). Press Update."; }
-                    else OneClickStatusText.Text = $"Up to date (release {latest}).";
+                    var sha = SecurityService.ComputeSha256(NvidiaExe);
+                    OneClickStatusText.Text = $"Modo Offline Blindado · darner.exe local ativo (SHA-256: {sha[..12]}...).";
                 }
             }
             else if (IsMissingCustomUrl(p))
@@ -326,9 +327,15 @@ public partial class MainWindow
         }
     }
 
-    private void OneClickBuild_Click(object sender, RoutedEventArgs e)
+    private async void OneClickBuild_Click(object sender, RoutedEventArgs e)
     {
-        if (OneClickProfile is not { } p || IsNvidiaProfile(p)) return;
+        if (OneClickProfile is not { } p) return;
+        if (IsNvidiaProfile(p))
+        {
+            NvidiaNavButton.IsChecked = true;
+            await BuildLocalDarnerAsync();
+            return;
+        }
         RunnerBox.SelectedItem = _launchProfiles.FirstOrDefault(x => x.Id == p.Id);
         LaunchNavButton.IsChecked = true;
         Install_Click(this, new RoutedEventArgs());   // Build with Review Before Build on, else download and build

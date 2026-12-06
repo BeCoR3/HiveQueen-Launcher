@@ -19,8 +19,6 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // Started by the self-updater: wait for the old version to exit, then delete the files it left behind.
-        Services.LauncherUpdateService.FinishUpdate(e.Args);
         base.OnStartup(e);
     }
 
@@ -36,6 +34,6 @@ public partial class App : Application
         }
         catch { /* logging must never crash the app */ }
 
-        Services.LocBox.Show(text, "Americas Launcher crashed", MessageBoxButton.OK, MessageBoxImage.Error);
+        Services.LocBox.Show(text, "Hive Queen Launcher crashed", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

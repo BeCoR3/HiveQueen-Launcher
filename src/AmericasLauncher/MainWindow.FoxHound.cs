@@ -1,24 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
 using System.Windows;
-using AmericasLauncher.Services;
 using System.Windows.Controls;
+using AmericasLauncher.Services;
+using Microsoft.Win32;
 
 namespace AmericasLauncher;
 
-// FoxHound (git.gtahub.st/github/readmet3xt-lab--foxhound): a standalone program. The launcher only downloads, unpacks and starts
-// it; its settings stay in its own window and its own files (%LOCALAPPDATA%\foxhound, %LOCALAPPDATA%\victory).
+/// <summary>
+/// Offline-hardened FoxHound support: remote downloads are disabled.
+/// Keeps local Foxhound.exe launch (with SHA-256 check) and local launcher.ini settings editor.
+/// </summary>
 public partial class MainWindow
 {
-    private const string FoxHoundSite = "https://git.gtahub.st";
-    private const string FoxHoundRepo = "github/readmet3xt-lab--foxhound";
-    private const string FoxHoundPage = FoxHoundSite + "/" + FoxHoundRepo + "/releases";
-    private const string FoxHoundZipName = "foxhound-windows-x64.zip";
-
-    private bool _foxBusy;
-    private string? _foxNote;   // the last result or problem, shown instead of the default status line
+    private string? _foxNote;
 
     private static string FoxHoundRoot => Path.Combine(Paths.Root, "foxhound");
     private static string FoxHoundExe => Path.Combine(FoxHoundRoot, "Foxhound.exe");
@@ -27,207 +23,47 @@ public partial class MainWindow
     private void UpdateFoxHoundState()
     {
         if (FoxHoundStatusText == null) return;
-        if (!_foxBusy)
-        {
-            if (_foxNote != null) FoxHoundStatusText.Text = _foxNote;
-            else FoxHoundStatusText.Text = FoxHoundInstalled
-                ? $"Installed in {FoxHoundRoot}" + (string.IsNullOrEmpty(_config.FoxHoundTag) ? "" : $" (release {_config.FoxHoundTag})")
-                : "Not installed yet. Click Install.";
-        }
-        FoxHoundInstallButton.IsEnabled = !_foxBusy;
-        FoxHoundCheckButton.IsEnabled = !_foxBusy && FoxHoundInstalled;
-        FoxHoundOpenButton.IsEnabled = !_foxBusy && FoxHoundInstalled;
+        if (_foxNote != null) FoxHoundStatusText.Text = _foxNote;
+        else FoxHoundStatusText.Text = FoxHoundInstalled
+            ? $"Instalado localmente em {FoxHoundRoot} (OFFLINE BLINDADO)"
+            : $"Foxhound.exe não encontrado em {FoxHoundRoot}. Downloads remotos desativados.";
+
+        if (FoxHoundOpenButton != null) FoxHoundOpenButton.IsEnabled = FoxHoundInstalled;
     }
 
-    /// <summary>The newest release's tag and the download address of the Windows zip (empty when the release has none).</summary>
-    private static async Task<(string Tag, string Url)> GetLatestFoxHoundAsync()
+    private void FoxHoundSelectLocal_Click(object sender, RoutedEventArgs e)
     {
-        using var resp = await NvidiaHttp.GetAsync($"{FoxHoundSite}/api/v1/repos/{FoxHoundRepo}/releases/latest");
-        resp.EnsureSuccessStatusCode();
-        using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-        var root = doc.RootElement;
-        var tag = JsonText(root, "tag_name");
-        var url = "";
-        if (root.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
-            foreach (var asset in assets.EnumerateArray())
-                if (string.Equals(JsonText(asset, "name"), FoxHoundZipName, StringComparison.OrdinalIgnoreCase))
-                    url = JsonText(asset, "browser_download_url");
-        return (tag, url);
-    }
-
-    /// <summary>Every release that has the Windows zip, newest first. Prereleases (experimental) are included.</summary>
-    private static async Task<List<(string Tag, string Url, bool Prerelease)>> FoxHoundReleasesAsync()
-    {
-        var list = new List<(string Tag, string Url, bool Prerelease)>();
-        using var resp = await NvidiaHttp.GetAsync($"{FoxHoundSite}/api/v1/repos/{FoxHoundRepo}/releases?limit=30");
-        resp.EnsureSuccessStatusCode();
-        using var doc = System.Text.Json.JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-        foreach (var rel in doc.RootElement.EnumerateArray())
+        var dlg = new OpenFileDialog
         {
-            if (rel.TryGetProperty("draft", out var draft) && draft.ValueKind == System.Text.Json.JsonValueKind.True) continue;
-            var tag = JsonText(rel, "tag_name");
-            var pre = rel.TryGetProperty("prerelease", out var p) && p.ValueKind == System.Text.Json.JsonValueKind.True;
-            var url = "";
-            if (rel.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
-                foreach (var asset in assets.EnumerateArray())
-                    if (string.Equals(JsonText(asset, "name"), FoxHoundZipName, StringComparison.OrdinalIgnoreCase))
-                        url = JsonText(asset, "browser_download_url");
-            if (tag.Length == 0 || url.Length == 0) continue;
-            list.Add((tag, url, pre));
-        }
-        return list;
-    }
-
-    /// <summary>Install / Install ▾: the menu with Install last and Install old.</summary>
-    private void FoxHoundInstall_Click(object sender, RoutedEventArgs e) => FoxHoundInstallMenu.IsOpen = true;
-
-    /// <summary>Install last: the newest stable release only (GitHub's "latest" never returns a prerelease).</summary>
-    private async void FoxHoundInstallLast_Click(object sender, RoutedEventArgs e)
-    {
-        FoxHoundInstallMenu.IsOpen = false;
-        await FoxHoundInstallAsync(null, null);
-    }
-
-    /// <summary>Install old: lists every release, experimental ones included, and installs the one picked.</summary>
-    private async void FoxHoundInstallOld_Click(object sender, RoutedEventArgs e)
-    {
-        FoxHoundInstallMenu.IsOpen = false;
-        if (_foxBusy) return;
-        _foxBusy = true;
-        _foxNote = null;
-        FoxHoundStatusText.Text = "Loading releases...";
-        UpdateFoxHoundState();
-        List<(string Tag, string Url, bool Prerelease)> releases;
-        try { releases = await FoxHoundReleasesAsync(); }
-        catch (Exception ex)
-        {
-            _foxNote = $"Could not load the FoxHound releases: {ex.Message}";
-            return;
-        }
-        finally
-        {
-            _foxBusy = false;
-            UpdateFoxHoundState();
-        }
-
-        if (releases.Count == 0)
-        {
-            LocBox.Show("No releases with a foxhound zip were found.", "Install old", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var win = NewDialog("Install an older version", 520, 560);
-        var list = new StackPanel();
-        foreach (var (tag, url, pre) in releases)
-        {
-            var installed = string.Equals(tag, _config.FoxHoundTag, StringComparison.OrdinalIgnoreCase);
-            var label = tag + (pre ? "  " + Localizer.T("(experimental)") : "") + (installed ? "  " + Localizer.T("(installed)") : "");
-            var button = new Button
-            {
-                Content = label,
-                Style = (Style)FindResource("SecondaryButton"),
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(14, 8, 14, 8),
-                Margin = new Thickness(0, 0, 0, 6),
-                ToolTip = tag
-            };
-            button.Click += async (_, _) =>
-            {
-                win.Close();
-                await FoxHoundInstallAsync(tag, url);
-            };
-            list.Children.Add(button);
-        }
-        var scroll = new ScrollViewer { Content = list, Height = 410, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        var close = new Button { Content = "Close", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(18, 8, 18, 8), IsCancel = true };
-        win.Content = DialogLayout(new UIElement[] { Txt("Choose a FoxHound release to download:", 14, "#F8FAFC"), scroll }, close);
-        win.ShowDialog();
-    }
-
-    /// <summary>Downloads the zip of the given release (or, without one, the newest stable release) and unpacks it.</summary>
-    private async Task FoxHoundInstallAsync(string? pickedTag, string? pickedUrl)
-    {
-        if (_foxBusy) return;
-        _foxBusy = true;
-        _foxNote = null;
-        FoxHoundStatusText.Text = "Downloading FoxHound...";
-        UpdateFoxHoundState();
-        var part = Path.Combine(Path.GetTempPath(), "AmericasLauncher-foxhound.zip");
+            Title = "Selecionar Foxhound.exe local",
+            Filter = "Foxhound.exe|Foxhound.exe|Executables (*.exe)|*.exe"
+        };
+        if (dlg.ShowDialog(this) != true) return;
         try
         {
-            var (tag, url) = pickedTag == null || pickedUrl == null ? await GetLatestFoxHoundAsync() : (pickedTag, pickedUrl);
-            if (url.Length == 0)
-                throw new InvalidOperationException($"the latest release has no {FoxHoundZipName}. Use the Releases page.");
-
-            using (var resp = await NvidiaHttp.GetAsync(url, System.Net.Http.HttpCompletionOption.ResponseHeadersRead))
-            {
-                resp.EnsureSuccessStatusCode();
-                await using var input = await resp.Content.ReadAsStreamAsync();
-                await using var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None);
-                await input.CopyToAsync(output);
-            }
-
-            // The old copy is replaced. Its settings are not in this folder (they are in %LOCALAPPDATA%\foxhound).
-            FoxHoundStatusText.Text = "Unpacking...";
-            if (Directory.Exists(FoxHoundRoot)) Directory.Delete(FoxHoundRoot, recursive: true);
             Directory.CreateDirectory(FoxHoundRoot);
-            ZipFile.ExtractToDirectory(part, FoxHoundRoot, overwriteFiles: true);
-
-            // A zip that wraps everything in one folder is unpacked one level down instead.
-            if (!File.Exists(FoxHoundExe))
-            {
-                var inner = Directory.GetDirectories(FoxHoundRoot).FirstOrDefault(d => File.Exists(Path.Combine(d, "Foxhound.exe")));
-                if (inner == null) throw new InvalidOperationException("Foxhound.exe was not found in the zip.");
-                foreach (var entry in Directory.GetFileSystemEntries(inner))
-                    Directory.Move(entry, Path.Combine(FoxHoundRoot, Path.GetFileName(entry)));
-                Directory.Delete(inner);
-            }
-
-            _config.FoxHoundTag = tag;
+            if (!string.Equals(Path.GetFullPath(dlg.FileName), Path.GetFullPath(FoxHoundExe), StringComparison.OrdinalIgnoreCase))
+                File.Copy(dlg.FileName, FoxHoundExe, overwrite: true);
+            var sha = SecurityService.RegisterBinary("foxhound", FoxHoundExe, "local-manual");
+            _config.FoxHoundTag = "local";
             _configService.Save(_config);
-            _foxNote = null;
+            _foxNote = $"Foxhound.exe local registrado (SHA-256: {sha[..16]}...).";
         }
         catch (Exception ex)
         {
-            _foxNote = "Install failed: " + ex.Message;
+            _foxNote = "Falha ao registrar Foxhound.exe: " + ex.Message;
         }
-        finally
-        {
-            try { File.Delete(part); } catch { /* temp file */ }
-            _foxBusy = false;
-            UpdateFoxHoundState();
-        }
-    }
-
-    private async void FoxHoundCheck_Click(object sender, RoutedEventArgs e)
-    {
-        if (_foxBusy) return;
-        _foxBusy = true;
-        _foxNote = null;
-        FoxHoundStatusText.Text = "Checking for updates...";
         UpdateFoxHoundState();
-        try
-        {
-            var (tag, _) = await GetLatestFoxHoundAsync();
-            _foxNote = tag.Length == 0 ? "Could not read the latest release."
-                : string.Equals(tag, _config.FoxHoundTag, StringComparison.OrdinalIgnoreCase) ? $"Up to date (release {tag})."
-                : string.IsNullOrEmpty(_config.FoxHoundTag) ? $"Latest release: {tag}. Click Install to download it."
-                : $"A new release is available ({_config.FoxHoundTag} -> {tag}). Click Install to update.";
-        }
-        catch
-        {
-            _foxNote = "Could not check for updates (offline?).";
-        }
-        finally
-        {
-            _foxBusy = false;
-            UpdateFoxHoundState();
-        }
     }
 
     private void FoxHoundOpen_Click(object sender, RoutedEventArgs e)
     {
         if (!FoxHoundInstalled) return;
+        if (!SecurityService.VerifyBinaryBeforeLaunch(this, "foxhound", FoxHoundExe, "local-manual", msg => _foxNote = msg))
+        {
+            UpdateFoxHoundState();
+            return;
+        }
         try
         {
             Process.Start(new ProcessStartInfo(FoxHoundExe) { WorkingDirectory = FoxHoundRoot, UseShellExecute = true });
@@ -238,18 +74,14 @@ public partial class MainWindow
             UpdateFoxHoundState();
         }
     }
-
-    private void FoxHoundReleases_Click(object sender, RoutedEventArgs e) =>
-        Process.Start(new ProcessStartInfo(FoxHoundPage) { UseShellExecute = true });
 }
 
-// ---- FoxHound settings: %LOCALAPPDATA%\foxhound\launcher.ini (the file its own window writes) ----
+// ---- FoxHound settings: %LOCALAPPDATA%\foxhound\launcher.ini ----
 public partial class MainWindow
 {
     private static string FoxIniPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "foxhound", "launcher.ini");
 
-    // Values in this file are paths with doubled backslashes (C:\\Game6\\...).
     private static readonly string[] FoxPathKeys = { "game_exe", "streamline_dir" };
 
     private static string? FoxGet(IReadOnlyList<string> lines, string key)
@@ -259,7 +91,7 @@ public partial class MainWindow
         {
             var eq = line.IndexOf('=');
             if (eq <= 0 || line[..eq].Trim() != key) continue;
-            value = line[(eq + 1)..];   // the last line of a key wins
+            value = line[(eq + 1)..];
         }
         if (value == null) return null;
         return FoxPathKeys.Contains(key) ? value.Replace("\\\\", "\\") : value;
@@ -286,7 +118,6 @@ public partial class MainWindow
             box.Items.Add(new ComboBoxItem { Tag = tag, Content = label });
     }
 
-    /// <summary>Shows the values of launcher.ini (defaults for the keys it does not have yet).</summary>
     private void LoadFoxSettings()
     {
         if (FoxResBox == null) return;
@@ -361,13 +192,13 @@ public partial class MainWindow
 
     private void FoxBrowseExe_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Title = Localizer.T("Game exe (game_scarlett_master.exe)"), Filter = Localizer.T("Game executable (*.exe)") + "|*.exe" };
+        var dlg = new OpenFileDialog { Title = Localizer.T("Game exe (game_scarlett_master.exe)"), Filter = Localizer.T("Game executable (*.exe)") + "|*.exe" };
         if (dlg.ShowDialog(this) == true) FoxGameExeBox.Text = dlg.FileName;
     }
 
     private void FoxBrowseStreamline_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = Localizer.T("Streamline folder (bin\\x64)") };
+        var dlg = new OpenFolderDialog { Title = Localizer.T("Streamline folder (bin\\x64)") };
         if (dlg.ShowDialog(this) == true) FoxStreamlineBox.Text = dlg.FolderName;
     }
 }

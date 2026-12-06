@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: GPL-2.0-only
+using System.IO;
+using System.Text;
+using System.Windows;
+using AmericasLauncher.Services;
+using Microsoft.Win32;
+
+namespace AmericasLauncher;
+
+/// <summary>
+/// Local source compilation ("Compilar Localmente & Registrar SHA-256") for C:\Darner-HiveQueen
+/// and C:\CNF-Larp, plus local Mods security scanner on the Mods page.
+/// </summary>
+public partial class MainWindow
+{
+    private async Task BuildLocalDarnerAsync()
+    {
+        if (_nvidiaBusy || _nvidiaRunning) return;
+        var repoDir = string.IsNullOrWhiteSpace(_config.DarnerSourceDir) ? @"C:\Darner-HiveQueen" : _config.DarnerSourceDir;
+        if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
+        {
+            LocBox.Show($"Repositório local não encontrado:\n{repoDir}", "Darner — Compilar Localmente", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        var targetFolder = !string.IsNullOrWhiteSpace(_config.NvidiaFolder) && Directory.Exists(_config.NvidiaFolder)
+            ? _config.NvidiaFolder
+            : !string.IsNullOrWhiteSpace(_config.GameFolder) && Directory.Exists(_config.GameFolder)
+                ? _config.GameFolder
+                : "";
+        if (string.IsNullOrWhiteSpace(targetFolder))
+        {
+            var dlg = new OpenFolderDialog { Title = "Escolha a pasta do jogo onde darner.exe será implantado" };
+            if (dlg.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dlg.FolderName)) return;
+            targetFolder = dlg.FolderName;
+        }
+
+        _nvidiaBusy = true;
+        UpdateNvidiaState();
+        NvidiaStatusText.Text = $"Compilando {repoDir} (cargo build --release -p darner)...";
+        NvidiaLog($"=== Compilar Localmente & Registrar SHA-256: {repoDir} ===");
+        try
+        {
+            var code = await RunCargoReleaseBuildAsync(repoDir, "darner", NvidiaLog);
+            if (code != 0)
+            {
+                NvidiaStatusText.Text = $"Falha na compilação (código {code}).";
+                NvidiaLog($"[!!] cargo build falhou com código {code}.");
+                return;
+            }
+
+            var builtExe = Path.Combine(repoDir, "target", "release", "darner.exe");
+            if (!File.Exists(builtExe))
+            {
+                NvidiaStatusText.Text = "darner.exe não encontrado após o build.";
+                return;
+            }
+
+            var destExe = Path.Combine(targetFolder, "darner.exe");
+            File.Copy(builtExe, destExe, overwrite: true);
+
+            var shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
+            if (Directory.Exists(shaderSrc))
+                CopyDirectoryRecursive(shaderSrc, Path.Combine(targetFolder, "shader-replace"));
+
+            var sha = SecurityService.RegisterBinary("darner", destExe, repoDir);
+            _config.NvidiaFolder = targetFolder;
+            _config.NvidiaTag = "local-hivequeen";
+            _configService.Save(_config);
+
+            NvidiaLog($"[OK] Implantado: {destExe}");
+            NvidiaLog($"[SHA-256] Registrado em security-manifest.json: {sha}");
+            NvidiaStatusText.Text = $"Compilado & SHA-256 registrado: {sha[..16]}...";
+        }
+        catch (Exception ex)
+        {
+            NvidiaStatusText.Text = "Erro na compilação: " + ex.Message;
+            NvidiaLog("[!!] " + ex.Message);
+        }
+        finally
+        {
+            _nvidiaBusy = false;
+            UpdateNvidiaState();
+        }
+    }
+
+    private async Task BuildLocalCnfAsync()
+    {
+        if (_cnfBusy || _cnfRunning) return;
+        var repoDir = string.IsNullOrWhiteSpace(_config.CnfSourceDir) ? @"C:\CNF-Larp" : _config.CnfSourceDir;
+        if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
+        {
+            LocBox.Show($"Repositório local não encontrado:\n{repoDir}", "CNF — Compilar Localmente", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        _cnfBusy = true;
+        _cnfNote = $"Compilando {repoDir} (cargo build --release -p larp)...";
+        UpdateCnfState();
+        CnfLog($"=== Compilar Localmente & Registrar SHA-256: {repoDir} ===");
+        try
+        {
+            var code = await RunCargoReleaseBuildAsync(repoDir, "larp", CnfLog);
+            if (code != 0)
+            {
+                _cnfNote = $"Falha na compilação (código {code}).";
+                CnfLog($"[!!] cargo build falhou com código {code}.");
+                return;
+            }
+
+            var builtExe = Path.Combine(repoDir, "target", "release", "larp.exe");
+            if (!File.Exists(builtExe))
+            {
+                _cnfNote = "larp.exe não encontrado após o build.";
+                return;
+            }
+
+            Directory.CreateDirectory(CnfFolderPath);
+            var destExe = Path.Combine(CnfFolderPath, "larp.exe");
+            File.Copy(builtExe, destExe, overwrite: true);
+
+            var shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
+            if (Directory.Exists(shaderSrc))
+                CopyDirectoryRecursive(shaderSrc, Path.Combine(CnfFolderPath, "shader-replace"));
+
+            if (!string.IsNullOrWhiteSpace(_config.GameFolder) && Directory.Exists(_config.GameFolder))
+                File.WriteAllText(Path.Combine(CnfFolderPath, "game-dir.txt"), _config.GameFolder);
+
+            var sha = SecurityService.RegisterBinary("cnf-larp", destExe, repoDir);
+            _config.CnfTag = "local-hivequeen";
+            _configService.Save(_config);
+
+            CnfLog($"[OK] Implantado: {destExe}");
+            CnfLog($"[SHA-256] Registrado em security-manifest.json: {sha}");
+            _cnfNote = $"Compilado & SHA-256 registrado: {sha[..16]}...";
+        }
+        catch (Exception ex)
+        {
+            _cnfNote = "Erro na compilação: " + ex.Message;
+            CnfLog("[!!] " + ex.Message);
+        }
+        finally
+        {
+            _cnfBusy = false;
+            UpdateCnfState();
+        }
+    }
+
+    private static async Task<int> RunCargoReleaseBuildAsync(string repoDir, string packageName, Action<string> log)
+    {
+        var vcvars = await DependencyService.FindVcvars64Async(CancellationToken.None);
+        var manualEnv = vcvars == null ? DependencyService.FindMsvcEnvironment() : null;
+        var buildScript = Path.Combine(Path.GetTempPath(), $"HiveQueen-build-{packageName}.cmd");
+        var lines = new List<string> { "@echo off", "chcp 65001 >NUL" };
+        if (vcvars != null)
+        {
+            lines.Add("set \"VSCMD_SKIP_SENDTELEMETRY=1\"");
+            lines.Add($"call \"{vcvars}\" >NUL 2>&1");
+        }
+        if (manualEnv is { } env)
+        {
+            lines.Add($"set \"LIB={env.Lib};%LIB%\"");
+            lines.Add($"set \"INCLUDE={env.Include};%INCLUDE%\"");
+        }
+        lines.Add("set \"HQ_CARGO_BIN=%USERPROFILE%\\.cargo\\bin\"");
+        lines.Add("if defined CARGO_HOME set \"HQ_CARGO_BIN=%CARGO_HOME%\\bin\"");
+        lines.Add("if exist \"%HQ_CARGO_BIN%\\rustup.exe\" set \"PATH=%HQ_CARGO_BIN%;%PATH%\"");
+        lines.Add($"cargo build --release -p {packageName}");
+        lines.Add("exit /b %ERRORLEVEL%");
+        await File.WriteAllLinesAsync(buildScript, lines, new UTF8Encoding(false));
+
+        log($"> cargo build --release -p {packageName}  (cwd: {repoDir})");
+        return await ProcessRunner.RunAsync("cmd.exe", $"/d /c \"\"{buildScript}\"\"", repoDir, log);
+    }
+
+    private static void CopyDirectoryRecursive(string srcDir, string dstDir)
+    {
+        Directory.CreateDirectory(dstDir);
+        foreach (var dir in Directory.EnumerateDirectories(srcDir, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(dstDir, Path.GetRelativePath(srcDir, dir)));
+        foreach (var file in Directory.EnumerateFiles(srcDir, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(dstDir, Path.GetRelativePath(srcDir, file)), overwrite: true);
+    }
+
+    // ---- Local Mods Security Scanner (replaces removed remote ViceX / WorldSmith downloaders) ----
+
+    private void RefreshLocalModsScanner()
+    {
+        if (LocalModsListBox == null) return;
+        var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var folders = new (string Runner, string Dir)[]
+        {
+            ("Darner mods", Path.Combine(localApp, "darner", "mods")),
+            ("Darner mfg-unlocker", Path.Combine(localApp, "darner", "mfg-unlocker")),
+            ("VIctory mods", Path.Combine(localApp, "victory", "mods")),
+            ("CNF mods", Path.Combine(localApp, "CNF-Larp", "mods"))
+        };
+
+        var lines = new List<string>();
+        foreach (var (runner, dir) in folders)
+        {
+            if (!Directory.Exists(dir)) continue;
+            foreach (var file in Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories))
+            {
+                var ext = Path.GetExtension(file);
+                if (!ext.Equals(".dll", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".asi", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var sha = SecurityService.ComputeSha256(file);
+                var (valid, status, signer) = SecurityService.CheckAuthenticode(file);
+                var sig = valid ? $"Signed: {signer}" : $"Unsigned ({status})";
+                lines.Add($"[{runner}] {Path.GetFileName(file)} | {sig} | SHA-256: {sha[..16]}...");
+            }
+        }
+        LocalModsListBox.ItemsSource = lines.Count == 0
+            ? new[] { "Nenhuma DLL/ASI externa detectada nas pastas de mods locais." }
+            : lines;
+    }
+
+    private void RefreshLocalMods_Click(object sender, RoutedEventArgs e) => RefreshLocalModsScanner();
+}
