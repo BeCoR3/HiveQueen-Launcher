@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:controls="clr-namespace:AmericasLauncher.Controls"
         Title="HIVE QUEEN LAUNCHER"
-        Icon="/assets/americas-logo.ico"
+        Icon="/assets/hivequeen-logo.ico"
         Width="1600"
         Height="900"
         MinWidth="1024"
         MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="#090A0F"
+        Background="#0B0B10"
         Foreground="#F8FAFC"
         FontFamily="Segoe UI">
 
@@ -101,12 +101,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="#141824"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter TargetName="Root" Property="Background" Value="#17140D"/>
+                                <Setter Property="Foreground" Value="#FEF3C7"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Root" Property="Background" Value="#1B131A"/>
-                                <Setter TargetName="Root" Property="BorderBrush" Value="#DC2626"/>
+                                <Setter TargetName="Root" Property="Background" Value="#241B0B"/>
+                                <Setter TargetName="Root" Property="BorderBrush" Value="#D97706"/>
                                 <Setter TargetName="Indicator" Property="Background" Value="#F59E0B"/>
                                 <Setter Property="Foreground" Value="#FFFFFF"/>
                             </Trigger>
@@ -116,16 +116,16 @@
             </Setter>
         </Style>
 
-        <!-- Primary Command Button (Obsidian + Crimson/Amber Accent) -->
+        <!-- Primary Honey-Gold Button -->
         <Style x:Key="PatriotBlueButton" TargetType="Button">
-            <Setter Property="Background" Value="#991B1B"/>
+            <Setter Property="Background" Value="#B45309"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Padding" Value="18,10"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="#DC2626"/>
+            <Setter Property="BorderBrush" Value="#F59E0B"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -139,10 +139,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#DC2626"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#D97706"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#7F1D1D"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#92400E"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
@@ -153,25 +153,25 @@
             </Setter>
         </Style>
 
-        <!-- Crimson Launch Button -->
+        <!-- Crimson-Gold Play / Critical Action Button -->
         <Style x:Key="PatriotRedButton" TargetType="Button" BasedOn="{StaticResource PatriotBlueButton}">
-            <Setter Property="Background" Value="#DC2626"/>
+            <Setter Property="Background" Value="#B91C1C"/>
             <Setter Property="BorderBrush" Value="#F59E0B"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#EF4444"/>
+                    <Setter Property="Background" Value="#DC2626"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
 
-        <!-- Secondary Obsidian Button -->
+        <!-- Secondary Obsidian-Honey Button -->
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource PatriotBlueButton}">
-            <Setter Property="Background" Value="#141822"/>
-            <Setter Property="BorderBrush" Value="#2A3245"/>
-            <Setter Property="Foreground" Value="#F1F5F9"/>
+            <Setter Property="Background" Value="#14141C"/>
+            <Setter Property="BorderBrush" Value="#3D3118"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#1E2433"/>
+                    <Setter Property="Background" Value="#1E1911"/>
                     <Setter Property="BorderBrush" Value="#F59E0B"/>
                 </Trigger>
             </Style.Triggers>
@@ -591,19 +591,19 @@
         </Grid.RowDefinitions>
 
         <!-- CUSTOM DARK TITLE BAR -->
-        <Border Grid.Row="0" Background="#090A0F" BorderBrush="#232836" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="#0B0B10" BorderBrush="#2D2412" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Image Source="/assets/logo.png" FlowDirection="LeftToRight" Width="18" Height="18" Stretch="Uniform" Margin="0,0,10,0"/>
+                    <Image Source="/assets/hivequeen-logo.png" FlowDirection="LeftToRight" Width="20" Height="20" Stretch="Uniform" Margin="0,0,10,0"/>
                     <TextBlock x:Name="TitleBarText"
                                Text="HIVE QUEEN LAUNCHER"
                                FontSize="12.5"
                                FontWeight="Bold"
-                               Foreground="#F8FAFC"
+                               Foreground="#FEF3C7"
                                VerticalAlignment="Center"/>
                     <Border Background="#064E3B" BorderBrush="#10B981" BorderThickness="1" CornerRadius="4" Padding="7,2" Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="OFFLINE BLINDADO" FontSize="10" FontWeight="Bold" Foreground="#6EE7B7"/>
@@ -648,69 +648,88 @@
         <Border Grid.Row="1">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                    <GradientStop Color="#DC2626" Offset="0.0"/>
+                    <GradientStop Color="#D97706" Offset="0.0"/>
                     <GradientStop Color="#F59E0B" Offset="0.5"/>
-                    <GradientStop Color="#991B1B" Offset="1.0"/>
+                    <GradientStop Color="#B91C1C" Offset="1.0"/>
                 </LinearGradientBrush>
             </Border.Background>
         </Border>
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="248"/>
+                <ColumnDefinition Width="252"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Background picture: slightly transparent, behind everything -->
-            <Image Grid.ColumnSpan="2" Source="/assets/background.jpg" FlowDirection="LeftToRight" Stretch="UniformToFill" Opacity="0.14" IsHitTestVisible="False"/>
+            <!-- Honeycomb Background Wallpaper -->
+            <Image Grid.ColumnSpan="2" Source="/assets/hivequeen-bg.jpg" FlowDirection="LeftToRight" Stretch="UniformToFill" Opacity="0.24" IsHitTestVisible="False"/>
 
             <!-- LEFT SIDEBAR -->
             <Border Grid.Column="0"
-                    Background="#F20B0D14"
-                    BorderBrush="#232836"
+                    Background="#F00B0B10"
+                    BorderBrush="#2D2412"
                     BorderThickness="0,0,1,0"
                     Padding="18,20">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="24"/>
+                        <RowDefinition Height="20"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Top-Left Logo + Hive Queen Branding -->
+                    <!-- Top-Left Honeycomb Crest Logo -->
                     <StackPanel Grid.Row="0" HorizontalAlignment="Center">
-                        <Image Source="/assets/logo.png" FlowDirection="LeftToRight"
-                               Width="88"
-                               Height="88"
-                               Stretch="Uniform"
-                               RenderOptions.BitmapScalingMode="HighQuality"/>
-                        <TextBlock Text="HIVE QUEEN LAUNCHER"
+                        <Border CornerRadius="14" BorderBrush="#D97706" BorderThickness="1.5" Background="#12100B" Padding="4">
+                            <Image Source="/assets/hivequeen-logo.png" FlowDirection="LeftToRight"
+                                   Width="86"
+                                   Height="86"
+                                   Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                        <TextBlock Text="⬡ HIVE QUEEN"
                                    Margin="0,10,0,2"
-                                   FontSize="13.5"
+                                   FontSize="15"
                                    FontWeight="Bold"
-                                   Foreground="#F8FAFC"
+                                   Foreground="#FEF3C7"
                                    HorizontalAlignment="Center"/>
-                        <TextBlock Text="SECURITY COMMAND CENTER"
-                                   FontSize="10"
+                        <TextBlock Text="COLMEIA · SECURITY LAUNCHER"
+                                   FontSize="9.5"
                                    FontWeight="Bold"
                                    Foreground="#F59E0B"
                                    HorizontalAlignment="Center"/>
                     </StackPanel>
 
-                    <Border Grid.Row="1" Height="1" Background="#252E42" VerticalAlignment="Center"/>
+                    <Border Grid.Row="1" Height="1" Background="#2D2412" VerticalAlignment="Center"/>
 
-                    <!-- Navigation Items -->
+                    <!-- Friendly-Use Honeycomb Navigation -->
                     <StackPanel Grid.Row="2">
-                        <!-- Home -->
                         <RadioButton x:Name="HomeNavButton" GroupName="Nav"
                                      Style="{StaticResource NavRadioStyle}"
                                      IsChecked="True"
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🏠" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Home" VerticalAlignment="Center"/>
+                                <TextBlock Text="⬡" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="#F59E0B" FontWeight="Bold"/>
+                                <TextBlock Text="Colmeia (Início)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="NvidiaNavButton" GroupName="Nav"
+                                     Style="{StaticResource NavRadioStyle}"
+                                     Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🐝" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Darner — Hive Queen" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton x:Name="CnfNavButton" GroupName="Nav"
+                                     Style="{StaticResource NavRadioStyle}"
+                                     Checked="Nav_Checked">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="👑" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="CNF — Hive Queen" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 
@@ -719,66 +738,17 @@
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="🚀" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Launch" VerticalAlignment="Center"/>
+                                <TextBlock Text="Outros Runners" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 
-                        <!-- Darner: a sub-page of Launch -->
-                        <RadioButton x:Name="NvidiaNavButton" GroupName="Nav"
-                                     Style="{StaticResource NavRadioStyle}"
-                                     Margin="22,-2,0,4"
-                                     Height="38"
-                                     FontSize="13"
-                                     Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="↳" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="#64748B"/>
-                                <TextBlock Text="Darner" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </RadioButton>
+                        <RadioButton x:Name="FoxHoundNavButton" GroupName="Nav" Visibility="Collapsed" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="ReVIctoryNavButton" GroupName="Nav" Visibility="Collapsed" Checked="Nav_Checked"/>
 
-                        <!-- FoxHound: a sub-page of Launch (standalone program) -->
-                        <RadioButton x:Name="FoxHoundNavButton" GroupName="Nav"
-                                     Style="{StaticResource NavRadioStyle}"
-                                     Margin="22,-2,0,4"
-                                     Height="38"
-                                     FontSize="13"
-                                     Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="↳" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="#64748B"/>
-                                <TextBlock Text="FoxHound" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- ReVIctory: a sub-page of Launch (third, after FoxHound) -->
-                        <RadioButton x:Name="ReVIctoryNavButton" GroupName="Nav"
-                                     Style="{StaticResource NavRadioStyle}"
-                                     Margin="22,-2,0,4"
-                                     Height="38"
-                                     FontSize="13"
-                                     Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="↳" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="#64748B"/>
-                                <TextBlock Text="ReVIctory" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </RadioButton>
-                        <!-- CNF: a sub-page of Launch, after ReVIctory -->
-                        <RadioButton x:Name="CnfNavButton" GroupName="Nav"
-                                     Style="{StaticResource NavRadioStyle}"
-                                     Margin="22,-2,0,4"
-                                     Height="38"
-                                     FontSize="13"
-                                     Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="↳" Margin="0,0,8,0" VerticalAlignment="Center" Foreground="#64748B"/>
-                                <TextBlock Text="CNF" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </RadioButton>
-
-                        <!-- Save and Mods -->
                         <RadioButton x:Name="SaveNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="💾" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Save" VerticalAlignment="Center"/>
+                                <TextBlock Text="Saves" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="ModsNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
@@ -795,24 +765,15 @@
                         </RadioButton>
                     </StackPanel>
 
-                    <!-- Port Status and Settings -->
                     <StackPanel Grid.Row="3" VerticalAlignment="Bottom" Margin="0,0,0,10">
-                        <!-- Port Status -->
-                        <RadioButton x:Name="PortStatusNavButton" GroupName="Nav"
-                                     Style="{StaticResource NavRadioStyle}"
-                                     Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="📡" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Port Status" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </RadioButton>
+                        <RadioButton x:Name="PortStatusNavButton" GroupName="Nav" Visibility="Collapsed" Checked="Nav_Checked"/>
 
                         <RadioButton x:Name="SettingsNavButton" GroupName="Nav"
                                      Style="{StaticResource NavRadioStyle}"
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="⚙" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                                <TextBlock Text="Configurações" VerticalAlignment="Center"/>
                                 <Ellipse x:Name="SettingsUpdateDot" Width="9" Height="9" Fill="#EAB308"
                                          Margin="8,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
                             </StackPanel>
@@ -1140,13 +1101,13 @@
                     </Border>
                 </Grid>
 
-                <!-- VIEW: HOME -->
+                <!-- VIEW: HOME (Colmeia / Friendly-Use Honeycomb Hub) -->
                 <ScrollViewer x:Name="HomeView" Visibility="Visible" VerticalScrollBarVisibility="Auto">
                     <Grid>
                     <StackPanel>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,8">
-                                <TextBlock Text="HIVE QUEEN LAUNCHER" FontSize="34" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+                                <TextBlock Text="⬡ HIVE QUEEN — COLMEIA" FontSize="32" FontWeight="Bold" Foreground="#FEF3C7" VerticalAlignment="Center"/>
                                 <Border Background="#064E3B" BorderBrush="#10B981" BorderThickness="1" CornerRadius="6" Padding="10,4" Margin="16,0,0,0" VerticalAlignment="Center">
                                     <TextBlock Text="OFFLINE BLINDADO" FontSize="11" FontWeight="Bold" Foreground="#6EE7B7"/>
                                 </Border>
@@ -1157,25 +1118,71 @@
                                     <TextBlock Text="SHA-256 ATIVO" FontSize="11" FontWeight="Bold" Foreground="#FCA5A5"/>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="Centro de Comando Blindado: compilação local a partir dos repositórios auditados, proteção pré-lançamento por SHA-256 e inspeção completa de código e binários."
-                                       FontSize="13.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,18"/>
-                            <Border Background="#E610131C" BorderBrush="#DC2626" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16">
+                            <TextBlock Text="Inicie com 1 clique seus runners locais auditados. Nenhum download automático, nenhuma telemetria e verificação SHA-256 antes de cada execução."
+                                       FontSize="13.5" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,18"/>
+
+                            <!-- 1-Click Honeycomb Play Cards: Darner & CNF -->
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="16"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Card 1: Darner — Hive Queen -->
+                                <Border Grid.Column="0" Background="#EB12131A" BorderBrush="#D97706" BorderThickness="1.5" CornerRadius="14" Padding="22,18">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                            <TextBlock Text="🐝" FontSize="22" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="DARNER — HIVE QUEEN" FontSize="18" FontWeight="Bold" Foreground="#F59E0B" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Runner NVIDIA/DLSS &amp; FSR compilado localmente em C:\Darner-HiveQueen."
+                                                   FontSize="12.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <TextBlock x:Name="HomeDarnerStatusText" FontFamily="Consolas" FontSize="11.5" Foreground="#E2E8F0" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                        <WrapPanel>
+                                            <Button Style="{StaticResource PatriotRedButton}" Content="▶  Jogar Agora (Darner)" Padding="18,10" Margin="0,0,10,6" Click="HomePlayDarner_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="⚙  Ajustes &amp; Compilar" Padding="14,10" Margin="0,0,0,6" Click="OpenDarnerNav_Click"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Card 2: CNF — Hive Queen -->
+                                <Border Grid.Column="2" Background="#EB12131A" BorderBrush="#D97706" BorderThickness="1.5" CornerRadius="14" Padding="22,18">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                            <TextBlock Text="👑" FontSize="22" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="CNF — HIVE QUEEN" FontSize="18" FontWeight="Bold" Foreground="#F59E0B" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Runner CNF-Larp endurecido com menu F1 gráfico em C:\CNF-Larp."
+                                                   FontSize="12.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                        <TextBlock x:Name="HomeCnfStatusText" FontFamily="Consolas" FontSize="11.5" Foreground="#E2E8F0" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                        <WrapPanel>
+                                            <Button Style="{StaticResource PatriotRedButton}" Content="▶  Jogar Series X" Padding="16,10" Margin="0,0,8,6" Click="HomePlayCnfX_Click"/>
+                                            <Button Style="{StaticResource PatriotBlueButton}" Content="▶  Series S" Padding="14,10" Margin="0,0,8,6" Click="HomePlayCnfS_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="⚙  Ajustes" Padding="14,10" Margin="0,0,0,6" Click="OpenCnfNav_Click"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Security Command Center Card -->
+                            <Border Background="#E612131A" BorderBrush="#B91C1C" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="SECURITY COMMAND CENTER" FontSize="14" FontWeight="Bold" Foreground="#F59E0B"/>
+                                        <TextBlock Text="⬡ CENTRO DE SEGURANÇA &amp; TRANSPARÊNCIA" FontSize="13.5" FontWeight="Bold" Foreground="#F59E0B"/>
                                         <TextBlock x:Name="HomeSecurityStatusText" FontFamily="Consolas" FontSize="12" Foreground="#E2E8F0" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                     </StackPanel>
                                     <WrapPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Darner Local" Padding="12,8" Margin="0,0,8,0" Click="OpenDarnerNav_Click"/>
-                                        <Button Style="{StaticResource SecondaryButton}" Content="CNF Local" Padding="12,8" Margin="0,0,8,0" Click="OpenCnfNav_Click"/>
-                                        <Button Style="{StaticResource PatriotRedButton}" Content="🛡 Inspeção &amp; Mudanças" Padding="14,8" Click="OpenInspector_Click"/>
+                                        <Button Style="{StaticResource SecondaryButton}" Content="⚙  Configurações do Jogo" Padding="12,8" Margin="0,0,8,0" Click="OpenSettingsNav_Click"/>
+                                        <Button Style="{StaticResource PatriotBlueButton}" Content="🛡  Inspeção &amp; Mudanças" Padding="14,8" Click="OpenInspector_Click"/>
                                     </WrapPanel>
                                 </Grid>
                             </Border>
+
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -1183,15 +1190,15 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <!-- Quick Play: set up once, then check for updates, build and play -->
-                                    <Border Background="#E0212838" BorderBrush="#2E3A52" BorderThickness="1" CornerRadius="12" Padding="20,16" Margin="0,0,0,0">
+                                    <!-- Quick Play -->
+                                    <Border Background="#E012131A" BorderBrush="#2D2412" BorderThickness="1" CornerRadius="12" Padding="20,16" Margin="0,0,0,0">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
                                             <StackPanel Grid.Column="0">
-                                                <TextBlock Text="Quick Play" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock Text="Quick Play (Custom)" FontSize="17" FontWeight="Bold" Foreground="#FEF3C7"/>
                                                 <TextBlock x:Name="OneClickInfoText" FontSize="12.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,4,0,12"/>
                                                 <WrapPanel>
                                                     <Button x:Name="OneClickSetupButton" Style="{StaticResource PatriotBlueButton}" Content="Start setup" Margin="0,0,10,8" Click="OneClickNewSetup_Click"/>
@@ -1207,7 +1214,7 @@
                                             </Button>
                                             <Popup x:Name="OneClickMenu" PlacementTarget="{Binding ElementName=OneClickGearButton}" Placement="Left"
                                                    HorizontalOffset="-6" StaysOpen="False" AllowsTransparency="True">
-                                                <Border Background="#1A2030" BorderBrush="#2E3A52" BorderThickness="1" CornerRadius="10" Padding="8">
+                                                <Border Background="#12131A" BorderBrush="#D97706" BorderThickness="1" CornerRadius="10" Padding="8">
                                                     <StackPanel MinWidth="180">
                                                         <Button x:Name="OneClickChangeButton" Style="{StaticResource SecondaryButton}" Content="Change Settings" Margin="0,0,0,6" Click="OneClickChange_Click"/>
                                                         <Button x:Name="OneClickNewButton" Style="{StaticResource SecondaryButton}" Content="New Setup" Margin="0,0,0,6" Click="OneClickNewSetup_Click"/>
@@ -1217,35 +1224,12 @@
                                             </Popup>
                                         </Grid>
                                     </Border>
-                                    <Border Background="#E0212838" BorderBrush="#2E3A52" BorderThickness="1" CornerRadius="12" Padding="20,16" Margin="0,16,0,0">
-                                        <StackPanel>
-                                            <TextBlock Text="Planned / Future Updates" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,10,0,6"
-                                                       Text="•  More launcher languages will be added over time (English, Russian, Spanish, French, Turkish, Polish, Portuguese and Simplified Chinese are already available)."/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap"
-                                                       Text="•  The Kelvaroq runner will be added. It is still being built by its own developer and will be added here once it is published."/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap"
-                                                       Text="•  Runner updates will be supported, and the launcher will be kept up to date with them."/>
-                                        </StackPanel>
-                                    </Border>
-                                    <Border Background="#E0212838" BorderBrush="#2E3A52" BorderThickness="1" CornerRadius="12" Padding="20,16" Margin="0,16,0,0">
-                                        <StackPanel>
-                                            <TextBlock Text="Recommended Runners for now" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                            <TextBlock Text="NVIDIA" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,10,0,4"/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Text="•  CNF"/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Text="•  Darner"/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Text="•  FoxHound"/>
-                                            <TextBlock Text="AMD" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC" Margin="0,10,0,4"/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Text="•  ReVIctory"/>
-                                            <TextBlock FontSize="12.5" Foreground="#CBD5E1" TextWrapping="Wrap" Text="•  Foxhound"/>
-                                        </StackPanel>
-                                    </Border>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <Border Background="#E0212838" BorderBrush="#2E3A52" BorderThickness="1" CornerRadius="12" Padding="14,8">
-                                        <Expander x:Name="ReleaseNotesExpander" IsExpanded="True" Foreground="#F8FAFC">
+                                    <Border Background="#E012131A" BorderBrush="#2D2412" BorderThickness="1" CornerRadius="12" Padding="14,8">
+                                        <Expander x:Name="ReleaseNotesExpander" IsExpanded="False" Foreground="#F8FAFC">
                                             <Expander.Header>
-                                                <TextBlock Text="Release Notes" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock Text="Histórico / Notas de Versão" FontSize="15" FontWeight="Bold" Foreground="#FEF3C7"/>
                                             </Expander.Header>
                                             <StackPanel x:Name="ReleaseNotesPanel" FlowDirection="LeftToRight" Margin="0,12,0,4"/>
                                         </Expander>

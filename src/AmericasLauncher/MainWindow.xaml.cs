@@ -1695,12 +1695,24 @@ public partial class MainWindow : Window
     {
         if (HomeSecurityStatusText == null) return;
         var manifest = SecurityService.LoadManifest();
-        var darnerStatus = manifest.TryGetValue("darner", out var d) ? d.Sha256[..12] + "..." : "não registrado";
-        var cnfStatus = manifest.TryGetValue("cnf-larp", out var c) ? c.Sha256[..12] + "..." : "não registrado";
+        var darnerStatus = manifest.TryGetValue("darner", out var d) ? d.Sha256[..12] + "..." : "inicializa no 1º build/uso";
+        var cnfStatus = manifest.TryGetValue("cnf-larp", out var c) ? c.Sha256[..12] + "..." : "inicializa no 1º build/uso";
         HomeSecurityStatusText.Text =
             $"OFFLINE BLINDADO · ZERO AUTO-UPDATE · SHA-256 ATIVO\n" +
-            $"Darner pinned: {darnerStatus}   |   CNF larp pinned: {cnfStatus}\n" +
             $"Manifesto: {SecurityService.ManifestPath}";
+
+        if (HomeDarnerStatusText != null)
+        {
+            HomeDarnerStatusText.Text = NvidiaInstalled
+                ? $"Pronto: {NvidiaExe}\nSHA-256 pinned: {darnerStatus}"
+                : $"darner.exe não encontrado. Compile em {_config.DarnerSourceDir}.";
+        }
+        if (HomeCnfStatusText != null)
+        {
+            HomeCnfStatusText.Text = CnfInstalled
+                ? $"Pronto: {CnfExePath}\nSHA-256 pinned: {cnfStatus}"
+                : $"larp.exe não encontrado. Compile em {_config.CnfSourceDir}.";
+        }
     }
 
     private void OpenInspector_Click(object sender, RoutedEventArgs e)
@@ -1716,6 +1728,44 @@ public partial class MainWindow : Window
     private void OpenCnfNav_Click(object sender, RoutedEventArgs e)
     {
         if (CnfNavButton != null) CnfNavButton.IsChecked = true;
+    }
+
+    private void OpenSettingsNav_Click(object sender, RoutedEventArgs e)
+    {
+        if (SettingsNavButton != null) SettingsNavButton.IsChecked = true;
+    }
+
+    private void HomePlayDarner_Click(object sender, RoutedEventArgs e)
+    {
+        if (NvidiaNavButton != null) NvidiaNavButton.IsChecked = true;
+        if (!NvidiaInstalled)
+        {
+            LocBox.Show(this, "darner.exe não encontrado. Use 'Compilar Localmente & Registrar SHA-256' primeiro.", "Darner — Hive Queen", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        NvidiaFramegen_Click(sender, e);
+    }
+
+    private void HomePlayCnfX_Click(object sender, RoutedEventArgs e)
+    {
+        if (CnfNavButton != null) CnfNavButton.IsChecked = true;
+        if (!CnfInstalled)
+        {
+            LocBox.Show(this, "larp.exe não encontrado. Use 'Compilar Localmente & Registrar SHA-256' primeiro.", "CNF — Hive Queen", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        CnfPlayX_Click(sender, e);
+    }
+
+    private void HomePlayCnfS_Click(object sender, RoutedEventArgs e)
+    {
+        if (CnfNavButton != null) CnfNavButton.IsChecked = true;
+        if (!CnfInstalled)
+        {
+            LocBox.Show(this, "larp.exe não encontrado. Use 'Compilar Localmente & Registrar SHA-256' primeiro.", "CNF — Hive Queen", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        CnfPlayS_Click(sender, e);
     }
 
     private bool _languageInit;

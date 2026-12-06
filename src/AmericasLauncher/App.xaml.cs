@@ -27,8 +27,7 @@ public partial class App : Application
         var text = ex?.ToString() ?? "Unknown error";
         try
         {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AmericasLauncher");
+            var dir = Services.Paths.Root;
             Directory.CreateDirectory(dir);
             File.WriteAllText(Path.Combine(dir, "crash.log"), DateTime.Now + Environment.NewLine + text);
         }

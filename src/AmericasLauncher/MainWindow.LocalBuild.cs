@@ -67,6 +67,7 @@ public partial class MainWindow
             _config.NvidiaFolder = targetFolder;
             _config.NvidiaTag = "local-hivequeen";
             _configService.Save(_config);
+            UpdateHomeSecurityStatus();
 
             NvidiaLog($"[OK] Implantado: {destExe}");
             NvidiaLog($"[SHA-256] Registrado em security-manifest.json: {sha}");
@@ -129,6 +130,7 @@ public partial class MainWindow
             var sha = SecurityService.RegisterBinary("cnf-larp", destExe, repoDir);
             _config.CnfTag = "local-hivequeen";
             _configService.Save(_config);
+            UpdateHomeSecurityStatus();
 
             CnfLog($"[OK] Implantado: {destExe}");
             CnfLog($"[SHA-256] Registrado em security-manifest.json: {sha}");

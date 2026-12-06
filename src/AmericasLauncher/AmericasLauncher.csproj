@@ -9,7 +9,7 @@
     <AssemblyName>HiveQueen</AssemblyName>
     <RootNamespace>AmericasLauncher</RootNamespace>
     <Version>2.4.0</Version>
-    <ApplicationIcon>assets\americas-logo.ico</ApplicationIcon>
+    <ApplicationIcon>assets\hivequeen-logo.ico</ApplicationIcon>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>
   </PropertyGroup>
@@ -20,9 +20,9 @@
     </Content>
     <!-- Every release note is shown in Home > Release Notes. -->
     <EmbeddedResource Include="..\..\release-notes\v*.md" LogicalName="relnotes/%(Filename)%(Extension)" />
-    <Resource Include="assets\logo.png" />
-    <Resource Include="assets\background.jpg" />
-    <Resource Include="assets\americas-logo.ico" />
+    <Resource Include="assets\hivequeen-logo.png" />
+    <Resource Include="assets\hivequeen-bg.jpg" />
+    <Resource Include="assets\hivequeen-logo.ico" />
   </ItemGroup>
 
 </Project>
