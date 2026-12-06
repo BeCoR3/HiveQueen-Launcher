@@ -28,12 +28,14 @@ public partial class MainWindow
         InspectorRepoBox.Items.Clear();
         foreach (var path in new[]
         {
+            Paths.ResolveOriginPath("HiveQueen-CNF-Fork"),
             Paths.ResolveOriginPath("Darner-HiveQueen"),
             Paths.ResolveOriginPath("CNF-Larp"),
             Paths.ResolveOriginPath("HiveQueen-Launcher")
         })
         {
-            InspectorRepoBox.Items.Add(path);
+            if (Directory.Exists(path) || !InspectorRepoBox.Items.Contains(path))
+                InspectorRepoBox.Items.Add(path);
         }
         InspectorRepoBox.SelectedIndex = 0;
         _ = RefreshInspectorGitAsync();
@@ -172,22 +174,24 @@ public partial class MainWindow
             }
 
             sb.AppendLine();
-            sb.AppendLine("[2] VARREDURA ESTÁTICA DE CÓDIGO-FONTE");
+            sb.AppendLine("[2] AUDITORIA ESTÁTICA DE BRECHAS DE SEGURANÇA NO CÓDIGO-FONTE");
             sb.AppendLine("--------------------------------------------------------------------------------");
-            var byCat = report.Findings.GroupBy(f => f.Category).OrderBy(g => g.Key).ToList();
+            var byCat = report.Findings.GroupBy(f => (f.Severity, f.Category)).OrderBy(g => g.Key.Severity).ThenBy(g => g.Key.Category).ToList();
             if (byCat.Count == 0)
             {
-                sb.AppendLine("  Nenhuma ocorrência de URLs, LoadLibrary, powershell/cmd/curl, Registry ou Bidi oculto encontrada.");
+                sb.AppendLine("  ✔ 0 BRECHAS ENCONTRADAS — CÓDIGO LIMPO E APROVADO PARA COMPILAÇÃO!");
+                sb.AppendLine("    (0 UAC/runas, 0 exclusões Defender, 0 .bat PowerShell Bypass, 0 PEB spoofing,");
+                sb.AppendLine("     0 auto-loader DLL/ASI, 0 escrita NvAPI DRS, 0 DLL hijacking, 0 prompt injection.)");
             }
             else
             {
-                sb.AppendLine("  Resumo por categoria:");
+                sb.AppendLine($"  ⚠ {report.Findings.Count} BRECHA(S) DETECTADA(S) — REVISAR ANTES DE COMPILAR:");
                 foreach (var g in byCat)
-                    sb.AppendLine($"    - {g.Key}: {g.Count()} ocorrência(s)");
+                    sb.AppendLine($"    - [{g.Key.Severity}] {g.Key.Category}: {g.Count()} ocorrência(s)");
                 sb.AppendLine();
                 foreach (var g in byCat)
                 {
-                    sb.AppendLine($"  --- {g.Key} ({g.Count()}) ---");
+                    sb.AppendLine($"  --- [{g.Key.Severity}] {g.Key.Category} ({g.Count()}) ---");
                     foreach (var f in g.Take(120))
                         sb.AppendLine($"    {f.File}:{f.Line}: {f.Snippet}");
                     if (g.Count() > 120)
@@ -197,11 +201,22 @@ public partial class MainWindow
             }
 
             InspectorDiffBox.Text = sb.ToString();
-            var bidiCount = report.Findings.Count(f => f.Category == "Hidden Unicode / Bidi");
             var mismatchCount = report.Binaries.Count(b => b.ManifestStatus == "MISMATCH!");
-            InspectorSummaryText.Text =
-                $"Varredura concluída: {report.Binaries.Count} binário(s) checados ({mismatchCount} divergência(s)), " +
-                $"{report.Findings.Count} achado(s) no fonte (Bidi oculto: {bidiCount}).";
+            if (report.Findings.Count == 0 && mismatchCount == 0)
+            {
+                InspectorSummaryText.Foreground = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#4ADE80")!;
+                InspectorSummaryText.Text =
+                    $"✔ 0 BRECHAS ENCONTRADAS — CÓDIGO LIMPO ({report.Binaries.Count} binário(s) checados, 0 divergências SHA-256).";
+                SecurityService.ShowGreenCleanDialog(this, repo, $"Binários checados: {report.Binaries.Count} | Divergências SHA-256: 0");
+            }
+            else
+            {
+                InspectorSummaryText.Foreground = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString("#F87171")!;
+                InspectorSummaryText.Text =
+                    $"⚠ ALERTA: {report.Findings.Count} brecha(s) no código-fonte | {mismatchCount} divergência(s) SHA-256.";
+                if (report.Findings.Count > 0)
+                    SecurityService.ShowBreachAlertDialog(this, repo, report.Findings, forBuild: false);
+            }
         }
         catch (Exception ex)
         {

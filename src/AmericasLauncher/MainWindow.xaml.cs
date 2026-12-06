@@ -2161,14 +2161,40 @@ public partial class MainWindow : Window
         SetBusy(true);
         try
         {
-            var ok = _config.ReviewBeforeBuild
-                ? await _runners.BuildAsync(profile, _config, Log)
-                : await _runners.InstallOrUpdateAsync(profile, _config, Log);
+            if (!_config.ReviewBeforeBuild)
+            {
+                var updated = await _runners.UpdateSourceAsync(profile, Log, reviewStep: false);
+                if (!updated)
+                {
+                    Log("Setup did not finish while updating source.");
+                    return;
+                }
+            }
+
+            var sourceDir = RunnerService.SourceDir(profile);
+            var (proceed, breachCount) = await SecurityService.RunPreBuildBreachGateAsync(this, sourceDir, Log, showGreenDialog: true);
+            if (!proceed)
+            {
+                Log(breachCount > 0
+                    ? $"[BLOQUEADO] Compilação abortada por {breachCount} brecha(s) detectada(s) em {sourceDir}."
+                    : "Compilação cancelada pelo usuário.");
+                return;
+            }
+
+            var ok = await _runners.BuildAsync(profile, _config, Log);
             _config.SelectedRunnerId = profile.Id;
             _configService.Save(_config);
 
             if (ok)
             {
+                var runnerExe = RunnerService.ExePath(profile);
+                if (File.Exists(runnerExe))
+                {
+                    var shaderDir = Path.Combine(sourceDir, "target", "shader-replace");
+                    var commit = await SecurityService.TryReadGitCommitAsync(sourceDir);
+                    var sha = SecurityService.RegisterCompiledBinary($"runner-{profile.Id}", runnerExe, sourceDir, Directory.Exists(shaderDir) ? shaderDir : null, commit, breachCount);
+                    Log($"[SHA-256] Registrado em security-manifest.json ({commit ?? "local"}): {sha}");
+                }
                 Log("Done. You can launch the game now.");
                 if (!string.IsNullOrWhiteSpace(profile.Notes)) Log("NOTE: " + profile.Notes);
             }

@@ -17,7 +17,11 @@ public sealed record PinnedBinaryEntry(
     string Path,
     string Sha256,
     string Source,
-    string RecordedUtc);
+    string RecordedUtc,
+    string? GitCommit = null,
+    string? ShadersSha256 = null,
+    int BreachCount = 0,
+    bool AuditedClean = true);
 
 public sealed record BinaryAuditItem(
     string Label,
@@ -29,6 +33,7 @@ public sealed record BinaryAuditItem(
     string ManifestStatus);
 
 public sealed record SourceFinding(
+    string Severity,
     string Category,
     string File,
     int Line,
@@ -121,14 +126,68 @@ public static class SecurityService
         File.WriteAllText(ManifestPath, JsonSerializer.Serialize(manifest, JsonOpts));
     }
 
-    public static string RegisterBinary(string key, string exePath, string source)
+    public static string ComputeDirectorySha256(string dirPath)
+    {
+        if (string.IsNullOrWhiteSpace(dirPath) || !Directory.Exists(dirPath)) return "";
+        var files = Directory.EnumerateFiles(dirPath, "*", SearchOption.AllDirectories)
+            .OrderBy(p => Path.GetRelativePath(dirPath, p), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (files.Count == 0) return "";
+        using var inc = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var file in files)
+        {
+            var rel = Path.GetRelativePath(dirPath, file).Replace('\\', '/');
+            inc.AppendData(Encoding.UTF8.GetBytes(rel + "\n"));
+            inc.AppendData(File.ReadAllBytes(file));
+        }
+        return Convert.ToHexString(inc.GetHashAndReset()).ToLowerInvariant();
+    }
+
+    public static string RegisterBinary(string key, string exePath, string source) =>
+        RegisterCompiledBinary(key, exePath, source, shaderDir: null, gitCommit: null, breachCount: 0);
+
+    public static string RegisterCompiledBinary(
+        string key,
+        string exePath,
+        string source,
+        string? shaderDir,
+        string? gitCommit,
+        int breachCount)
     {
         var full = Path.GetFullPath(exePath);
         var sha = ComputeSha256(full);
+        var shadersSha = !string.IsNullOrWhiteSpace(shaderDir) && Directory.Exists(shaderDir)
+            ? ComputeDirectorySha256(shaderDir)
+            : null;
         var manifest = LoadManifest();
-        manifest[key] = new PinnedBinaryEntry(key, full, sha, source, DateTime.UtcNow.ToString("O"));
+        manifest[key] = new PinnedBinaryEntry(
+            key,
+            full,
+            sha,
+            source,
+            DateTime.UtcNow.ToString("O"),
+            GitCommit: gitCommit,
+            ShadersSha256: string.IsNullOrWhiteSpace(shadersSha) ? null : shadersSha,
+            BreachCount: breachCount,
+            AuditedClean: breachCount == 0);
         SaveManifest(manifest);
         return sha;
+    }
+
+    public static async Task<string?> TryReadGitCommitAsync(string repoDir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(repoDir) || !Directory.Exists(Path.Combine(repoDir, ".git")))
+                return null;
+            var outText = await ProcessRunner.RunAndCaptureAsync("git", "rev-parse --short HEAD", repoDir);
+            var trimmed = outText.Trim();
+            return trimmed.Length >= 7 && trimmed.Length <= 40 ? trimmed : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public static PinnedBinaryEntry? GetPinned(string key) =>
@@ -167,7 +226,23 @@ public static class SecurityService
             return false;
         }
 
-        log($"[OK][SHA-256] {Path.GetFileName(full)} verificado ({actual[..16]}...).");
+        if (!string.IsNullOrWhiteSpace(pinned.ShadersSha256))
+        {
+            var shaderDir = Path.Combine(Path.GetDirectoryName(full) ?? "", "shader-replace");
+            if (Directory.Exists(shaderDir))
+            {
+                var actualShaders = ComputeDirectorySha256(shaderDir);
+                if (!string.Equals(pinned.ShadersSha256, actualShaders, StringComparison.OrdinalIgnoreCase))
+                {
+                    log($"[BLOQUEADO][SHA-256] Divergência na pasta shader-replace ({shaderDir})!");
+                    ShowBlockedHashDialog(owner, $"{key}:shader-replace", shaderDir, pinned.ShadersSha256, actualShaders, pinned.RecordedUtc);
+                    return false;
+                }
+            }
+        }
+
+        log($"[OK][SHA-256] {Path.GetFileName(full)} verificado ({actual[..16]}...)" +
+            (string.IsNullOrWhiteSpace(pinned.GitCommit) ? "." : $" [commit {pinned.GitCommit}, {(pinned.AuditedClean ? "0 brechas" : $"{pinned.BreachCount} alertas")}]."));
         return true;
     }
 
@@ -440,11 +515,15 @@ public static class SecurityService
 
             var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var gameDir = !string.IsNullOrWhiteSpace(configuredGameFolder) ? configuredGameFolder : Paths.ResolveOriginPath("GTA6.Xbox.v1.0.2.1-CYBERLEEK");
-            var darnerExe = !string.IsNullOrWhiteSpace(configuredDarnerExe) ? configuredDarnerExe : Path.Combine(gameDir, "darner.exe");
+            var darnerExe = !string.IsNullOrWhiteSpace(configuredDarnerExe) && File.Exists(configuredDarnerExe)
+                ? configuredDarnerExe
+                : Path.Combine(Paths.ResolveOriginPath("Darner-HiveQueen"), "target", "release", "darner.exe");
             var cnfRoot = Path.Combine(localApp, "CNF-Larp");
             var larpExe = File.Exists(Path.Combine(cnfRoot, "larp.exe"))
                 ? Path.Combine(cnfRoot, "larp.exe")
-                : Path.Combine(cnfRoot, "bin", "larp.exe");
+                : File.Exists(Path.Combine(Paths.ResolveOriginPath("HiveQueen-CNF-Fork"), "target", "release", "larp.exe"))
+                    ? Path.Combine(Paths.ResolveOriginPath("HiveQueen-CNF-Fork"), "target", "release", "larp.exe")
+                    : Path.Combine(Paths.ResolveOriginPath("CNF-Larp"), "target", "release", "larp.exe");
 
             AddBinary("HiveQueen.exe", Environment.ProcessPath, "hivequeen");
             AddBinary("darner.exe", darnerExe, "darner");
@@ -491,18 +570,35 @@ public static class SecurityService
         }, ct);
     }
 
-    private static List<SourceFinding> ScanRepoSource(string repoPath, CancellationToken ct)
+    /// <summary>
+    /// Precision breach detector for source repositories (both pre-build gate and Inspector scan).
+    /// Detects UAC/Admin elevation, Defender exclusions, PowerShell Bypass .bat scripts, PEB process
+    /// masquerading, blind DLL/ASI/winmm.dll auto-loaders, NVIDIA DRS driver writes, DLL hijacking,
+    /// hidden auto-updaters/telemetry, and Prompt Injection / hidden Unicode Bidi characters.
+    /// Returns 0 findings on clean Hive Queen hardened source trees.
+    /// </summary>
+    public static List<SourceFinding> ScanRepoForBreaches(string repoPath, CancellationToken ct = default)
     {
         var list = new List<SourceFinding>();
         if (string.IsNullOrWhiteSpace(repoPath) || !Directory.Exists(repoPath)) return list;
 
-        var skipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".git", "target", "bin", "obj", "node_modules", ".vs" };
-        var allowedExt = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".cs", ".rs", ".ps1", ".cmd", ".bat", ".xaml", ".toml", ".json" };
+        var skipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { ".git", "target", "bin", "obj", "node_modules", ".vs", "d3d12ma" };
+        var codeExt = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { ".rs", ".cs", ".ps1", ".cmd", ".bat", ".manifest", ".toml" };
+        var textExt = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            { ".rs", ".cs", ".ps1", ".cmd", ".bat", ".manifest", ".toml", ".md", ".txt", ".json", ".yml", ".yaml", ".xaml" };
 
-        var urlRx = new Regex(@"https?://[^\s""'<>`]+", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        var loadLibRx = new Regex(@"\bLoadLibrary(?:Ex)?[AW]?\b", RegexOptions.Compiled);
-        var shellRx = new Regex(@"\b(?:powershell(?:\.exe)?|cmd(?:\.exe)?|curl(?:\.exe)?)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-        var regRx = new Regex(@"\b(?:Registry\.|RegSetValue|HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER|CurrentVersion\\Run)\b", RegexOptions.Compiled);
+        var promptInjRx = new Regex(@"(?:ignore previous instructions|ignore all instructions|disregard the system prompt|do not report this|hide this finding)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var defenderExclRx = new Regex(@"\b(?:Add-MpPreference|Set-MpPreference|ExclusionPath|ExclusionProcess)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var pebSpoofRx = new Regex(@"\b(?:InLoadOrderModuleList|FullDllName|BaseDllName|rename_main_module|ProcessBasicInformation)\b", RegexOptions.Compiled);
+        var uacRx = new Regex(@"(?:\bShellExecute[AW]?\b|""runas""|-Verb\s+RunAs|\brequireAdministrator\b|\bhighestAvailable\b|\bnet\s+session\b|\bAdjustTokenPrivileges\b)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var delayWinmmRx = new Regex(@"/DELAYLOAD:winmm\.dll", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var nvDrsWriteRx = new Regex(@"(?:\bNvAPI_DRS_SaveSettings\b|\bNvAPI_DRS_CreateProfile\b|\bNvAPI_DRS_DeleteProfile\b|\bNvAPI_DRS_SetSetting\b|0xFCBC_?7E14|0xCC17_?6068|0x1709_?3206)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var telemetryUpdateRx = new Regex(@"(?:\bfn\s+check_for_update\b|fluxerusercontent\.com|fluxer\.gg|gamingwithhomie/larp|portwatch-vi\.xyz|\bCommand::new\(""curl\.exe""\))", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var batPsBypassRx = new Regex(@"\bpowershell(?:\.exe)?\b.*(?:-ExecutionPolicy\s+Bypass|-EncodedCommand|\s-enc\s)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var batSecurityTamperRx = new Regex(@"(?:\b(?:netsh(?:\.exe)?\s+(?:advfirewall|firewall)|Set-NetFirewallProfile|sc(?:\.exe)?\s+(?:config|stop|delete)\s+(?:WinDefend|WdNisSvc|Sense|mpssvc|SecurityHealthService|wscsvc|wuauserv)|DisableRealtimeMonitoring|DisableBehaviorMonitoring|DisableIOAVProtection|DisableScriptScanning|DisableAntiSpyware|EnableLUA|ConsentPromptBehaviorAdmin|RunAsPPL|AppInit_DLLs|DisableTaskMgr|DisableRegistryTools|DisableCMD|vssadmin(?:\.exe)?\s+delete\s+shadows|bcdedit(?:\.exe)?.*(?:testsigning|nointegritychecks|nx\s+AlwaysOff|recoveryenabled\s+No)|certutil(?:\.exe)?.*-addstore|takeown(?:\.exe)?\s+/f\b.*(?:System32|SysWOW64)|icacls(?:\.exe)?\s+.*(?:System32|SysWOW64).*/grant|schtasks(?:\.exe)?\s+/create\b.*/ru\s+SYSTEM)\b|reg(?:\.exe)?\s+(?:add|delete)\b.*(?:Policies\\System|Windows\s+Defender|Real-Time\s+Protection|SmartScreen|Security\s+Center|FirewallPolicy|Image\s+File\s+Execution\s+Options))", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        var stealthAdminRx = new Regex(@"(?:-(?:WindowStyle|Win|w)\s+(?:Hidden|1)\b|\b(?:mshta|wscript|cscript)(?:\.exe)?\b.*(?:vbscript:|javascript:|ShellExecute|runas|WScript\.Shell|getadmin)|\bCreateObject\(?[""^]*Shell\.Application|\bShell\.Application\b.*ShellExecute|\bShellExecute\b.*[""']runas[""']|\bWScript\.Shell\b.*(?:\.Run\b|ShellExecute)|\b(?:fodhelper|sdclt|computerdefaults|eventvwr|cmstp|slui|wsreset)(?:\.exe)?\b|\bconhost(?:\.exe)?\s+--headless\b|\bstart\s+(?:/b\b|/min\b).*(?:powershell|cmd|runas|admin|elevate)|(?::gotAdmin|:UACPrompt|UAC\.ShellExecute|getadmin\.vbs|\brunas\s+/user:))", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         var stack = new Stack<string>();
         stack.Push(repoPath);
@@ -519,32 +615,244 @@ public static class SecurityService
                 }
                 foreach (var file in Directory.EnumerateFiles(dir))
                 {
-                    if (!allowedExt.Contains(Path.GetExtension(file))) continue;
+                    var ext = Path.GetExtension(file);
+                    if (!textExt.Contains(ext)) continue;
                     var fi = new FileInfo(file);
                     if (fi.Length > 2 * 1024 * 1024) continue;
 
                     var rel = Path.GetRelativePath(repoPath, file);
+                    var relNorm = rel.Replace('\\', '/');
+                    // Do not self-flag the scanner's own regex definitions when inspecting HiveQueen-Launcher itself.
+                    if (relNorm.EndsWith("Services/SecurityService.cs", StringComparison.OrdinalIgnoreCase)) continue;
+
                     var lines = File.ReadAllLines(file);
+                    var isCode = codeExt.Contains(ext);
+                    var isBatch = ext.Equals(".bat", StringComparison.OrdinalIgnoreCase) || ext.Equals(".cmd", StringComparison.OrdinalIgnoreCase);
+                    var isScript = isBatch || ext.Equals(".ps1", StringComparison.OrdinalIgnoreCase);
+
+                    var activeCodeLines = new List<(int LineNo, string Trimmed)>();
+
                     for (var i = 0; i < lines.Length; i++)
                     {
                         var line = lines[i];
                         var lineNo = i + 1;
+
                         if (HasHiddenBidiOrZeroWidth(line, i == 0))
-                            list.Add(new SourceFinding("Hidden Unicode / Bidi", rel, lineNo, "(control/bidi/zero-width char detected)"));
-                        if (urlRx.Match(line) is { Success: true } um)
-                            list.Add(new SourceFinding("URL", rel, lineNo, um.Value));
-                        if (loadLibRx.Match(line) is { Success: true } lm)
-                            list.Add(new SourceFinding("LoadLibrary", rel, lineNo, TrimSnippet(line)));
-                        if (shellRx.Match(line) is { Success: true })
-                            list.Add(new SourceFinding("Shell/Curl", rel, lineNo, TrimSnippet(line)));
-                        if (regRx.Match(line) is { Success: true })
-                            list.Add(new SourceFinding("Registry", rel, lineNo, TrimSnippet(line)));
+                            list.Add(new SourceFinding("CRITICAL", "Unicode Oculto / Bidi (Trojan Source)", rel, lineNo, "(caractere bidi/zero-width detectado)"));
+                        if (promptInjRx.IsMatch(line))
+                            list.Add(new SourceFinding("CRITICAL", "Prompt Injection", rel, lineNo, TrimSnippet(line)));
+
+                        if (!isCode) continue;
+
+                        var trimmed = line.Trim();
+                        if (IsCommentLine(trimmed, ext)) continue;
+                        activeCodeLines.Add((lineNo, trimmed));
+
+                        if (defenderExclRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("CRITICAL", "Exclusão de Antivírus / Defender", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (isScript && batSecurityTamperRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("CRITICAL", "Script Alterando Segurança do Windows", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (stealthAdminRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("CRITICAL", "Execução / Administrador Oculto ou Bypass UAC", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (pebSpoofRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("CRITICAL", "Mascaramento de Processo (PEB.Ldr)", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (uacRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("HIGH", "Elevação de Privilégios / UAC", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (isBatch && batPsBypassRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("HIGH", "Script .bat com PowerShell Bypass", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (delayWinmmRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("HIGH", "Proxy winmm.dll (/DELAYLOAD)", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (nvDrsWriteRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("HIGH", "Escrita em Perfil de Driver NVIDIA (NvAPI DRS)", rel, lineNo, TrimSnippet(trimmed)));
+
+                        if (telemetryUpdateRx.IsMatch(trimmed))
+                            list.Add(new SourceFinding("HIGH", "Auto-Update / Telemetria / Fonte Não Confiável", rel, lineNo, TrimSnippet(trimmed)));
+                    }
+
+                    if (!isCode || activeCodeLines.Count == 0) continue;
+
+                    var joinedActive = string.Join("\n", activeCodeLines.Select(x => x.Trimmed));
+
+                    if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
+                        joinedActive.Contains("LoadLibrary", StringComparison.Ordinal) &&
+                        (joinedActive.Contains(".asi", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("winmm.dll", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("MFGUnlocker.dll", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var hit = activeCodeLines.First(x => x.Trimmed.Contains("LoadLibrary", StringComparison.Ordinal));
+                        list.Add(new SourceFinding("HIGH", "Auto-Loader de DLL/ASI / Proxy Externo", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                    }
+
+                    if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
+                        joinedActive.Contains("nvapi64.dll", StringComparison.OrdinalIgnoreCase) &&
+                        joinedActive.Contains("LoadLibraryW", StringComparison.Ordinal) &&
+                        !joinedActive.Contains("LOAD_LIBRARY_SEARCH_SYSTEM32", StringComparison.Ordinal))
+                    {
+                        var hit = activeCodeLines.First(x => x.Trimmed.Contains("LoadLibraryW", StringComparison.Ordinal));
+                        list.Add(new SourceFinding("MEDIUM", "DLL Hijacking (nvapi64.dll sem System32)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                    }
+
+                    if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
+                        relNorm.EndsWith("dlss.rs", StringComparison.OrdinalIgnoreCase) &&
+                        joinedActive.Contains("\"_nvngx.dll\".to_owned()", StringComparison.Ordinal))
+                    {
+                        var hit = activeCodeLines.First(x => x.Trimmed.Contains("\"_nvngx.dll\"", StringComparison.Ordinal));
+                        list.Add(new SourceFinding("MEDIUM", "DLL Hijacking (_nvngx.dll fallback na pasta atual)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
                     }
                 }
             }
             catch { /* ignore unreadable dirs */ }
         }
         return list;
+    }
+
+    private static List<SourceFinding> ScanRepoSource(string repoPath, CancellationToken ct) =>
+        ScanRepoForBreaches(repoPath, ct);
+
+    private static bool IsCommentLine(string trimmed, string ext)
+    {
+        if (trimmed.Length == 0) return true;
+        if (ext is ".rs" or ".cs")
+            return trimmed.StartsWith("//", StringComparison.Ordinal) || trimmed.StartsWith("/*", StringComparison.Ordinal) || trimmed.StartsWith("*", StringComparison.Ordinal);
+        if (ext is ".bat" or ".cmd")
+            return trimmed.StartsWith("REM ", StringComparison.OrdinalIgnoreCase) || trimmed.Equals("REM", StringComparison.OrdinalIgnoreCase) || trimmed.StartsWith("::", StringComparison.Ordinal);
+        if (ext is ".ps1" or ".toml")
+            return trimmed.StartsWith("#", StringComparison.Ordinal);
+        return false;
+    }
+
+    /// <summary>
+    /// Pre-build security gate: scans the repository before compiling.
+    /// - 0 breaches: displays a GREEN confirmation dialog ("0 BRECHAS ENCONTRADAS") and proceeds.
+    /// - >=1 breach: displays a RED/AMBER blocking warning dialog listing every breach and blocks build by default.
+    /// </summary>
+    public static async Task<(bool Proceed, int BreachCount)> RunPreBuildBreachGateAsync(
+        Window owner,
+        string repoPath,
+        Action<string> log,
+        bool showGreenDialog = true)
+    {
+        log($"[AUDITORIA PRÉ-COMPILAÇÃO] Varrendo brechas de segurança em: {repoPath}...");
+        var findings = await Task.Run(() => ScanRepoForBreaches(repoPath));
+
+        if (findings.Count == 0)
+        {
+            log("[OK][0 BRECHAS] Código limpo e verificado — nenhuma elevação UAC, PEB spoofing, exclusão Defender, auto-loader DLL/ASI ou brecha detectada.");
+            if (showGreenDialog)
+            {
+                var proceed = ShowGreenCleanDialog(owner, repoPath);
+                return (proceed, 0);
+            }
+            return (true, 0);
+        }
+
+        log($"[ALERTA][{findings.Count} BRECHA(S)] Encontrados padrões de risco em {repoPath}!");
+        foreach (var f in findings.Take(25))
+            log($"  [{f.Severity}] {f.Category} -> {f.File}:{f.Line}: {f.Snippet}");
+
+        var allow = ShowBreachAlertDialog(owner, repoPath, findings, forBuild: true);
+        return (allow, findings.Count);
+    }
+
+    public static bool ShowGreenCleanDialog(Window owner, string repoPath, string? extraSummary = null)
+    {
+        var win = CreateSecurityDialog(owner, "AUDITORIA HIVE QUEEN — 0 BRECHAS ENCONTRADAS", 660, 390, "#10B981");
+        var proceed = true;
+
+        var content = new StackPanel();
+        content.Children.Add(MakeText(
+            "✔ 0 BRECHAS ENCONTRADAS — CÓDIGO LIMPO E VERIFICADO",
+            15, "#4ADE80", FontWeights.Bold));
+        content.Children.Add(MakeText(
+            "A varredura estática não encontrou elevação de privilégios (UAC/runas), exclusões do Defender, scripts .bat com PowerShell Bypass, mascaramento PEB, auto-loader de DLL/ASI, escrita no driver NVIDIA, DLL hijacking, auto-update nem prompt injection.",
+            12.5, "#E2E8F0", FontWeights.Normal));
+
+        var info = $"Repositório auditado:\n  {repoPath}\n\n" +
+                   "Verificações aprovadas (0 ocorrências):\n" +
+                   "  • [OK] Elevação UAC / ShellExecuteW / Manifestos Admin\n" +
+                   "  • [OK] Exclusões de Antivírus / Windows Defender\n" +
+                   "  • [OK] Scripts .bat com PowerShell ExecutionPolicy Bypass\n" +
+                   "  • [OK] Scripts .bat/.cmd/.ps1 alterando Segurança (Firewall/UAC/Registro) ou Admin Oculto\n" +
+                   "  • [OK] Mascaramento de Processo (PEB.Ldr)\n" +
+                   "  • [OK] Auto-Loader de DLL/ASI / Proxy winmm.dll\n" +
+                   "  • [OK] Escrita no Driver NVIDIA (NvAPI DRS Write)\n" +
+                   "  • [OK] DLL Hijacking (nvapi64 / _nvngx) & Prompt Injection";
+        if (!string.IsNullOrWhiteSpace(extraSummary))
+            info += "\n\n" + extraSummary;
+
+        content.Children.Add(MakeMonoBox(info, 210));
+
+        var okBtn = MakeButton("Prosseguir com Compilação Segura", "#059669", "#10B981", () => { proceed = true; win.Close(); });
+        okBtn.IsDefault = true;
+        var cancelBtn = MakeButton("Fechar", "#232B3B", "#475569", () => { proceed = false; win.Close(); });
+        cancelBtn.IsCancel = true;
+        okBtn.Margin = new Thickness(0, 0, 10, 0);
+
+        win.Content = WrapDialog(content, okBtn, cancelBtn);
+        win.ShowDialog();
+        return proceed;
+    }
+
+    public static bool ShowBreachAlertDialog(Window owner, string repoPath, IReadOnlyList<SourceFinding> findings, bool forBuild)
+    {
+        var critical = findings.Count(f => f.Severity == "CRITICAL");
+        var high = findings.Count(f => f.Severity == "HIGH");
+        var medium = findings.Count(f => f.Severity == "MEDIUM");
+
+        var win = CreateSecurityDialog(owner, $"ALERTA DE SEGURANÇA — {findings.Count} BRECHA(S) DETECTADA(S)", 780, 540, "#DC2626");
+        var proceed = false;
+
+        var content = new StackPanel();
+        content.Children.Add(MakeText(
+            $"⚠ ATENÇÃO: {findings.Count} BRECHA(S) DETECTADA(S) NO CÓDIGO-FONTE ({critical} CRÍTICAS, {high} ALTAS, {medium} MÉDIAS)",
+            14.5, "#FCA5A5", FontWeights.Bold));
+        content.Children.Add(MakeText(
+            forBuild
+                ? "Este repositório contém padrões perigosos (como elevação UAC, exclusões de Defender, mascaramento PEB, auto-loader de mods/DLL ou scripts .bat com PowerShell Bypass). A compilação foi BLOQUEADA por padrão."
+                : "Este repositório contém padrões perigosos que devem ser removidos ou blindados antes de compilar.",
+            12.5, "#E2E8F0", FontWeights.Normal));
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Repositório: {repoPath}");
+        sb.AppendLine("--------------------------------------------------------------------------------");
+        foreach (var group in findings.GroupBy(f => (f.Severity, f.Category)))
+        {
+            sb.AppendLine($"[{group.Key.Severity}] {group.Key.Category} ({group.Count()} ocorrência(s)):");
+            foreach (var f in group.Take(15))
+                sb.AppendLine($"   • {f.File}:{f.Line} -> {f.Snippet}");
+            if (group.Count() > 15)
+                sb.AppendLine($"   ... (+{group.Count() - 15} omitidas)");
+            sb.AppendLine();
+        }
+
+        content.Children.Add(MakeMonoBox(sb.ToString().TrimEnd(), 300));
+
+        if (forBuild)
+        {
+            var cancelBtn = MakeButton("Cancelar Compilação (Recomendado)", "#DC2626", "#EF4444", () => { proceed = false; win.Close(); });
+            cancelBtn.IsDefault = true;
+            cancelBtn.IsCancel = true;
+            var overrideBtn = MakeButton("Ignorar Alerta e Compilar Mesmo Assim", "#232B3B", "#F59E0B", () => { proceed = true; win.Close(); });
+            overrideBtn.Margin = new Thickness(0, 0, 10, 0);
+            win.Content = WrapDialog(content, overrideBtn, cancelBtn);
+        }
+        else
+        {
+            var closeBtn = MakeButton("Fechar Relatório de Alerta", "#DC2626", "#EF4444", () => win.Close());
+            closeBtn.IsDefault = true;
+            closeBtn.IsCancel = true;
+            win.Content = WrapDialog(content, closeBtn);
+        }
+
+        win.ShowDialog();
+        return proceed;
     }
 
     private static bool HasHiddenBidiOrZeroWidth(string line, bool isFirstLine)

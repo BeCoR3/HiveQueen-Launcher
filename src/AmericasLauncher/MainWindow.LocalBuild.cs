@@ -39,10 +39,20 @@ public partial class MainWindow
 
         _nvidiaBusy = true;
         UpdateNvidiaState();
-        NvidiaStatusText.Text = $"Compilando {repoDir} (cargo build --release -p darner)...";
-        NvidiaLog($"=== Compilar Localmente & Registrar SHA-256: {repoDir} ===");
+        NvidiaStatusText.Text = $"Auditando segurança de {repoDir} antes de compilar...";
+        NvidiaLog($"=== Auditoria & Compilar Localmente: {repoDir} ===");
         try
         {
+            var (proceed, breachCount) = await SecurityService.RunPreBuildBreachGateAsync(this, repoDir, NvidiaLog, showGreenDialog: true);
+            if (!proceed)
+            {
+                NvidiaStatusText.Text = breachCount > 0
+                    ? $"Compilação bloqueada ({breachCount} brecha(s) detectada(s))."
+                    : "Compilação cancelada pelo usuário.";
+                return;
+            }
+
+            NvidiaStatusText.Text = $"Compilando {repoDir} (cargo build --release -p darner)...";
             var code = await RunCargoReleaseBuildAsync(repoDir, "darner", NvidiaLog);
             if (code != 0)
             {
@@ -62,18 +72,22 @@ public partial class MainWindow
             File.Copy(builtExe, destExe, overwrite: true);
 
             var shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
+            var shaderDst = Path.Combine(targetFolder, "shader-replace");
             if (Directory.Exists(shaderSrc))
-                CopyDirectoryRecursive(shaderSrc, Path.Combine(targetFolder, "shader-replace"));
+                CopyDirectoryRecursive(shaderSrc, shaderDst);
 
-            var sha = SecurityService.RegisterBinary("darner", destExe, repoDir);
+            var gitCommit = await SecurityService.TryReadGitCommitAsync(repoDir);
+            var sha = SecurityService.RegisterCompiledBinary("darner", destExe, repoDir, Directory.Exists(shaderDst) ? shaderDst : null, gitCommit, breachCount);
             _config.NvidiaFolder = targetFolder;
-            _config.NvidiaTag = "local-hivequeen";
+            _config.NvidiaTag = gitCommit != null ? $"local-{gitCommit}" : "local-hivequeen";
             _configService.Save(_config);
             UpdateHomeSecurityStatus();
 
             NvidiaLog($"[OK] Implantado: {destExe}");
-            NvidiaLog($"[SHA-256] Registrado em security-manifest.json: {sha}");
-            NvidiaStatusText.Text = $"Compilado & SHA-256 registrado: {sha[..16]}...";
+            NvidiaLog($"[SHA-256] Binário + Shaders + Commit ({gitCommit ?? "local"}) registrados: {sha}");
+            NvidiaStatusText.Text = breachCount == 0
+                ? $"✔ 0 brechas | Compilado & SHA-256 registrado: {sha[..16]}..."
+                : $"Compilado ({breachCount} alerta(s)) | SHA-256: {sha[..16]}...";
         }
         catch (Exception ex)
         {
@@ -90,9 +104,12 @@ public partial class MainWindow
     private async Task BuildLocalCnfAsync()
     {
         if (_cnfBusy || _cnfRunning) return;
-        var repoDir = !string.IsNullOrWhiteSpace(_config.CnfSourceDir) && Directory.Exists(_config.CnfSourceDir)
-            ? _config.CnfSourceDir
-            : Paths.ResolveOriginPath("CNF-Larp");
+        var forkDir = Paths.ResolveOriginPath("HiveQueen-CNF-Fork");
+        var repoDir = Directory.Exists(forkDir) && File.Exists(Path.Combine(forkDir, "Cargo.toml"))
+            ? forkDir
+            : !string.IsNullOrWhiteSpace(_config.CnfSourceDir) && Directory.Exists(_config.CnfSourceDir)
+                ? _config.CnfSourceDir
+                : Paths.ResolveOriginPath("CNF-Larp");
         if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
         {
             LocBox.Show($"Repositório local não encontrado:\n{repoDir}", "CNF — Compilar Localmente", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -100,11 +117,22 @@ public partial class MainWindow
         }
 
         _cnfBusy = true;
-        _cnfNote = $"Compilando {repoDir} (cargo build --release -p larp)...";
+        _cnfNote = $"Auditando segurança de {repoDir} antes de compilar...";
         UpdateCnfState();
-        CnfLog($"=== Compilar Localmente & Registrar SHA-256: {repoDir} ===");
+        CnfLog($"=== Auditoria & Compilar Localmente: {repoDir} ===");
         try
         {
+            var (proceed, breachCount) = await SecurityService.RunPreBuildBreachGateAsync(this, repoDir, CnfLog, showGreenDialog: true);
+            if (!proceed)
+            {
+                _cnfNote = breachCount > 0
+                    ? $"Compilação bloqueada ({breachCount} brecha(s) detectada(s))."
+                    : "Compilação cancelada pelo usuário.";
+                return;
+            }
+
+            _cnfNote = $"Compilando {repoDir} (cargo build --release -p larp)...";
+            UpdateCnfState();
             var code = await RunCargoReleaseBuildAsync(repoDir, "larp", CnfLog);
             if (code != 0)
             {
@@ -125,20 +153,25 @@ public partial class MainWindow
             File.Copy(builtExe, destExe, overwrite: true);
 
             var shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
+            var shaderDst = Path.Combine(CnfFolderPath, "shader-replace");
             if (Directory.Exists(shaderSrc))
-                CopyDirectoryRecursive(shaderSrc, Path.Combine(CnfFolderPath, "shader-replace"));
+                CopyDirectoryRecursive(shaderSrc, shaderDst);
 
             if (!string.IsNullOrWhiteSpace(_config.GameFolder) && Directory.Exists(_config.GameFolder))
                 File.WriteAllText(Path.Combine(CnfFolderPath, "game-dir.txt"), _config.GameFolder);
 
-            var sha = SecurityService.RegisterBinary("cnf-larp", destExe, repoDir);
-            _config.CnfTag = "local-hivequeen";
+            var gitCommit = await SecurityService.TryReadGitCommitAsync(repoDir);
+            var sha = SecurityService.RegisterCompiledBinary("cnf-larp", destExe, repoDir, Directory.Exists(shaderDst) ? shaderDst : null, gitCommit, breachCount);
+            _config.CnfSourceDir = repoDir;
+            _config.CnfTag = gitCommit != null ? $"local-{gitCommit}" : "local-hivequeen";
             _configService.Save(_config);
             UpdateHomeSecurityStatus();
 
             CnfLog($"[OK] Implantado: {destExe}");
-            CnfLog($"[SHA-256] Registrado em security-manifest.json: {sha}");
-            _cnfNote = $"Compilado & SHA-256 registrado: {sha[..16]}...";
+            CnfLog($"[SHA-256] Binário + Shaders + Commit ({gitCommit ?? "local"}) registrados: {sha}");
+            _cnfNote = breachCount == 0
+                ? $"✔ 0 brechas | Compilado & SHA-256 registrado: {sha[..16]}..."
+                : $"Compilado ({breachCount} alerta(s)) | SHA-256: {sha[..16]}...";
         }
         catch (Exception ex)
         {
