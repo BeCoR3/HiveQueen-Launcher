@@ -57,15 +57,8 @@ public static partial class Localizer
         Cache.Clear();
         var data = Language switch
         {
-            Spanish => EsData,
-            Italian => ItData,
-            French => FrData,
-            Turkish => TrData,
-            Polish => PlData,
             Portuguese => PtData,
-            Persian => FaData,
-            SimplifiedChinese => ZhData,
-            _ => RuData
+            _ => ""
         };
         foreach (var raw in data.Split('\n'))
         {
@@ -330,7 +323,7 @@ public static partial class Localizer
         if (_toEnglish == null)
         {
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var data in new[] { RuData, EsData, FrData, TrData, PlData, PtData, ZhData, ItData, FaData })
+            foreach (var data in new[] { PtData })
                 foreach (var raw in data.Split('\n'))
                 {
                     var line = raw.TrimEnd('\r');
@@ -386,12 +379,8 @@ public static partial class Localizer
 public static class LocBox
 {
     public static MessageBoxResult Show(string text, string caption, MessageBoxButton button, MessageBoxImage icon) =>
-        Localizer.RightToLeft
-            ? PersianMessageBox.Show(null, Localizer.T(text), Localizer.T(caption), button, icon)
-            : MessageBox.Show(Localizer.T(text), Localizer.T(caption), button, icon);
+        MessageBox.Show(Localizer.T(text), Localizer.T(caption), button, icon);
 
     public static MessageBoxResult Show(Window owner, string text, string caption, MessageBoxButton button, MessageBoxImage icon) =>
-        Localizer.RightToLeft
-            ? PersianMessageBox.Show(owner, Localizer.T(text), Localizer.T(caption), button, icon)
-            : MessageBox.Show(owner, Localizer.T(text), Localizer.T(caption), button, icon);
+        MessageBox.Show(owner, Localizer.T(text), Localizer.T(caption), button, icon);
 }
