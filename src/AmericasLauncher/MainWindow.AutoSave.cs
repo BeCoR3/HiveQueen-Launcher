@@ -59,7 +59,7 @@ public partial class MainWindow
         {
             Path.Combine(LauncherUpdateService.InstallDir, "saves"),
             Path.Combine(SecurityService.HiveQueenDataDir, "saves"),
-            @"C:\HiveQueen-Launcher\saves"
+            Path.Combine(Paths.ResolveOriginPath("HiveQueen-Launcher"), "saves")
         }.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase);
 
         var list = new List<(string Name, string LocalZipPath)>();

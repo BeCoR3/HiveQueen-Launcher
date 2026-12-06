@@ -28,9 +28,9 @@ public partial class MainWindow
         InspectorRepoBox.Items.Clear();
         foreach (var path in new[]
         {
-            @"C:\Darner-HiveQueen",
-            @"C:\CNF-Larp",
-            @"C:\HiveQueen-Launcher"
+            Paths.ResolveOriginPath("Darner-HiveQueen"),
+            Paths.ResolveOriginPath("CNF-Larp"),
+            Paths.ResolveOriginPath("HiveQueen-Launcher")
         })
         {
             InspectorRepoBox.Items.Add(path);

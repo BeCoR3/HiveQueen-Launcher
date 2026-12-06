@@ -107,7 +107,7 @@ public partial class MainWindow
         OneClickCheckButton.Visibility = OneClickBuildButton.Visibility = OneClickPlayButton.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         OneClickCheckButton.Content = _oneClickUpdateReady ? "Update" : "Check Update";
         OneClickBuildButton.IsEnabled = has;
-        OneClickBuildButton.ToolTip = nvidia ? "Compila C:\\Darner-HiveQueen localmente e registra SHA-256." : null;
+        OneClickBuildButton.ToolTip = nvidia ? "Compila C:\\GTA 6 ORIGIN\\Darner-HiveQueen localmente e registra SHA-256." : null;
         OneClickChangeButton.IsEnabled = has;
         OneClickDeleteButton.IsEnabled = has;
         if (!has) OneClickStatusText.Text = "";

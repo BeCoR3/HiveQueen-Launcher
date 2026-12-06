@@ -1828,7 +1828,7 @@ public partial class MainWindow : Window
         {
             new("Darner (Hive Queen Hardened)", _config.DarnerSourceDir, _config.DarnerSourceDir),
             new("CNF-Larp (Hive Queen Hardened)", _config.CnfSourceDir, _config.CnfSourceDir),
-            new("Hive Queen Launcher", @"C:\HiveQueen-Launcher", @"C:\HiveQueen-Launcher")
+            new("Hive Queen Launcher", Paths.ResolveOriginPath("HiveQueen-Launcher"), Paths.ResolveOriginPath("HiveQueen-Launcher"))
         };
         foreach (var p in _profiles.Where(p => p.IsCustom))
         {

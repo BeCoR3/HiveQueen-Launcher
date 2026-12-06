@@ -439,7 +439,7 @@ public static class SecurityService
             }
 
             var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            var gameDir = !string.IsNullOrWhiteSpace(configuredGameFolder) ? configuredGameFolder : @"C:\GTA6.Xbox.v1.0.2.1-CYBERLEEK";
+            var gameDir = !string.IsNullOrWhiteSpace(configuredGameFolder) ? configuredGameFolder : Paths.ResolveOriginPath("GTA6.Xbox.v1.0.2.1-CYBERLEEK");
             var darnerExe = !string.IsNullOrWhiteSpace(configuredDarnerExe) ? configuredDarnerExe : Path.Combine(gameDir, "darner.exe");
             var cnfRoot = Path.Combine(localApp, "CNF-Larp");
             var larpExe = File.Exists(Path.Combine(cnfRoot, "larp.exe"))

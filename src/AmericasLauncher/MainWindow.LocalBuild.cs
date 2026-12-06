@@ -16,7 +16,9 @@ public partial class MainWindow
     private async Task BuildLocalDarnerAsync()
     {
         if (_nvidiaBusy || _nvidiaRunning) return;
-        var repoDir = string.IsNullOrWhiteSpace(_config.DarnerSourceDir) ? @"C:\Darner-HiveQueen" : _config.DarnerSourceDir;
+        var repoDir = !string.IsNullOrWhiteSpace(_config.DarnerSourceDir) && Directory.Exists(_config.DarnerSourceDir)
+            ? _config.DarnerSourceDir
+            : Paths.ResolveOriginPath("Darner-HiveQueen");
         if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
         {
             LocBox.Show($"Repositório local não encontrado:\n{repoDir}", "Darner — Compilar Localmente", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -88,7 +90,9 @@ public partial class MainWindow
     private async Task BuildLocalCnfAsync()
     {
         if (_cnfBusy || _cnfRunning) return;
-        var repoDir = string.IsNullOrWhiteSpace(_config.CnfSourceDir) ? @"C:\CNF-Larp" : _config.CnfSourceDir;
+        var repoDir = !string.IsNullOrWhiteSpace(_config.CnfSourceDir) && Directory.Exists(_config.CnfSourceDir)
+            ? _config.CnfSourceDir
+            : Paths.ResolveOriginPath("CNF-Larp");
         if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
         {
             LocBox.Show($"Repositório local não encontrado:\n{repoDir}", "CNF — Compilar Localmente", MessageBoxButton.OK, MessageBoxImage.Error);
