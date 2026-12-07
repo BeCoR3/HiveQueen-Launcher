@@ -1,0 +1,117 @@
+[
+  {
+    "id": "custom",
+    "name": "Custom Runner 1",
+    "gitUrl": "",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Custom GitHub Repository",
+    "recommended": {}
+  },
+  {
+    "id": "custom2",
+    "name": "Custom Runner 2",
+    "gitUrl": "",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Custom GitHub Repository",
+    "recommended": {}
+  },
+  {
+    "id": "custom3",
+    "name": "Custom Runner 3",
+    "gitUrl": "",
+    "dependencies": [
+      {
+        "name": "Git",
+        "wingetId": "Git.Git",
+        "check": "command:git"
+      },
+      {
+        "name": "Visual Studio Build Tools (C++)",
+        "wingetId": "Microsoft.VisualStudio.2022.BuildTools",
+        "check": "vsbuildtools",
+        "wingetOverride": "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+      },
+      {
+        "name": "Rust (rustup)",
+        "wingetId": "Rustlang.Rustup",
+        "check": "command:rustup"
+      }
+    ],
+    "buildCommands": [
+      "rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal",
+      "cargo +stable-x86_64-pc-windows-msvc build --release --workspace"
+    ],
+    "exe": "target\\release\\victory.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Custom GitHub Repository",
+    "recommended": {}
+  },
+  {
+    "id": "nvidia",
+    "name": "Darner (Hardened Local)",
+    "gitUrl": "",
+    "dependencies": [],
+    "buildCommands": [],
+    "exe": "",
+    "launchArgs": "",
+    "notes": "Local hardened build from C:\\GTA 6 ORIGIN\\Darner-HiveQueen: Launch > Darner",
+    "recommended": {}
+  },
+  {
+    "id": "leila",
+    "name": "Leila (Local Only)",
+    "gitUrl": "",
+    "dependencies": [],
+    "buildCommands": [],
+    "exe": "leila.exe",
+    "launchArgs": "run \"{gameExe}\" --execute",
+    "notes": "Remote binary downloads disabled. Local exe only.",
+    "recommended": {}
+  }
+]
