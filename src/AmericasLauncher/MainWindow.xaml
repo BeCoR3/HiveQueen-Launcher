@@ -1773,7 +1773,7 @@
                         <Run Text="CNF (Hive Queen Hardened)" FontSize="22" FontWeight="Bold" Foreground="#F8FAFC"/>
                         <Run Text="  ·  Local Build + SHA-256 Guard" FontSize="11.5" FontWeight="SemiBold" Foreground="#F59E0B"/>
                       </TextBlock>
-                      <TextBlock Text="Downloads remotos e patches externos removidos. Compile localmente a partir de C:\GTA 6 ORIGIN\CNF-Larp, registre o SHA-256 e execute series-s.cmd ou series-x.cmd." FontSize="12.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,4,0,12"/>
+                      <TextBlock Text="Downloads remotos e patches externos removidos. Selecione o repositório fonte (padrão: HiveQueen-CNF-Fork), compile com verificação de 0 brechas e jogue com larp.exe apontando para a pasta do GTA." FontSize="12.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,4,0,12"/>
 
                       <Border Background="#E012151F" BorderBrush="#2A3245" BorderThickness="1" CornerRadius="12" Padding="20,14" Margin="0,0,0,10">
                         <Grid>
@@ -1786,7 +1786,9 @@
                             <Border Background="#11141E" BorderBrush="#DC2626" BorderThickness="1" CornerRadius="10" Padding="8">
                               <StackPanel MinWidth="220">
                                 <Button Style="{StaticResource SecondaryButton}" Content="Selecionar repositório CNF-Larp..." Margin="0,0,0,6"
-                                        ToolTip="Escolha a pasta do código-fonte local (padrão: C:\GTA 6 ORIGIN\CNF-Larp)." Click="CnfSelectRepo_Click"/>
+                                        ToolTip="Escolha a pasta do código-fonte local (padrão: C:\GTA 6 ORIGIN\HiveQueen-CNF-Fork)." Click="CnfSelectRepo_Click"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="Abrir pasta do código-fonte" Margin="0,0,0,6"
+                                        ToolTip="Abre a pasta do repositório que está sendo compilada." Click="CnfOpenSourceFolder_Click"/>
                                 <Button Style="{StaticResource SecondaryButton}" Content="Change game folder"
                                         ToolTip="Pick the game folder. It is also the Game Folder in Settings, and game-dir.txt is rewritten with it." Click="CnfChangeGameFolder_Click"/>
                               </StackPanel>
@@ -1796,8 +1798,9 @@
                           <TextBlock Text="1. Compilar Localmente &amp; Integridade SHA-256" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC"/>
                           <TextBlock x:Name="CnfStatusText" Text="" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,4,0,8"/>
                           <WrapPanel>
-                            <Button x:Name="CnfBuildLocalButton" Style="{StaticResource PatriotBlueButton}" Content="⚙  Compilar Localmente &amp; Registrar SHA-256" Margin="0,0,10,0" Click="CnfBuildLocal_Click"/>
-                            <Button x:Name="CnfPinHashButton" Style="{StaticResource SecondaryButton}" Content="🛡  Registrar SHA-256 Atual" Margin="0,0,10,0" Click="CnfPinHash_Click"/>
+                            <Button x:Name="CnfBuildLocalButton" Style="{StaticResource PatriotBlueButton}" Content="⚙  Compilar Localmente &amp; Registrar SHA-256" Margin="0,0,10,6" Click="CnfBuildLocal_Click"/>
+                            <Button x:Name="CnfPinHashButton" Style="{StaticResource SecondaryButton}" Content="🛡  Registrar SHA-256 Atual" Margin="0,0,10,6" Click="CnfPinHash_Click"/>
+                            <Button Style="{StaticResource SecondaryButton}" Content="📂  Abrir Pasta do .exe (CNF-Larp)" Margin="0,0,10,6" Click="CnfOpenOutputFolder_Click"/>
                           </WrapPanel>
                           </StackPanel>
                         </Grid>

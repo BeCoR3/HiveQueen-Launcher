@@ -49,9 +49,21 @@ public partial class MainWindow
 
         if (_cnfNote != null) CnfStatusText.Text = _cnfNote;
         else if (_cnfBusy) CnfStatusText.Text = "Compilando / verificando...";
-        else if (_cnfRunning) CnfStatusText.Text = "Running...";
-        else if (!installed) CnfStatusText.Text = $"larp.exe não encontrado em {CnfFolderPath}. Compile localmente a partir de {_config.CnfSourceDir}.";
-        else CnfStatusText.Text = $"Local ativo: {CnfExePath} (SHA-256: {sha}) · Fonte: {_config.CnfSourceDir}";
+        else if (_cnfRunning) CnfStatusText.Text = "Em execução...";
+        else if (!installed)
+        {
+            CnfStatusText.Text =
+                $"Fonte configurada: {_config.CnfSourceDir}\n" +
+                $"Saída esperada (.exe): {Path.Combine(CnfFolderPath, "larp.exe")} (não encontrado — clique em Compilar Localmente)";
+        }
+        else
+        {
+            var gameDir = !string.IsNullOrWhiteSpace(_config.GameFolder) ? _config.GameFolder : "(não selecionada)";
+            CnfStatusText.Text =
+                $"Fonte: {_config.CnfSourceDir}\n" +
+                $"Saída (.exe): {CnfExePath} (SHA-256: {sha})\n" +
+                $"Jogo (GTA): {gameDir}";
+        }
 
         if (CnfBuildLocalButton != null) CnfBuildLocalButton.IsEnabled = !_cnfBusy && !_cnfRunning;
         if (CnfPinHashButton != null) CnfPinHashButton.IsEnabled = installed && !_cnfBusy && !_cnfRunning;
@@ -105,35 +117,104 @@ public partial class MainWindow
         UpdateCnfState();
     }
 
-    private void CnfPinHash_Click(object sender, RoutedEventArgs e)
+    private async void CnfPinHash_Click(object sender, RoutedEventArgs e)
     {
-        if (!CnfInstalled) return;
-        var sha = SecurityService.RegisterBinary("cnf-larp", CnfExePath, "local-manual");
+        if (!CnfInstalled || _cnfBusy || _cnfRunning) return;
+        var shaderDir = Path.Combine(CnfFolderPath, "shader-replace");
+        var gitCommit = await SecurityService.TryReadGitCommitAsync(_config.CnfSourceDir);
+        var sha = SecurityService.RegisterCompiledBinary(
+            "cnf-larp",
+            CnfExePath,
+            _config.CnfSourceDir,
+            Directory.Exists(shaderDir) ? shaderDir : null,
+            gitCommit,
+            breachCount: 0);
         _cnfNote = $"SHA-256 registrado: {sha[..16]}...";
-        CnfLog($"[SHA-256] Registrado cnf-larp ({CnfExePath}): {sha}");
+        CnfLog($"[SHA-256] Registrado cnf-larp ({CnfExePath}) | Shaders + Commit ({gitCommit ?? "local"}): {sha}");
         UpdateCnfState();
+    }
+
+    private void CnfOpenOutputFolder_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(CnfFolderPath);
+        OpenFolder(CnfFolderPath);
+    }
+
+    private void CnfOpenSourceFolder_Click(object sender, RoutedEventArgs e)
+    {
+        CnfGearMenu.IsOpen = false;
+        if (!string.IsNullOrWhiteSpace(_config.CnfSourceDir) && Directory.Exists(_config.CnfSourceDir))
+            OpenFolder(_config.CnfSourceDir);
+        else
+            LocBox.Show(this, $"Pasta fonte não encontrada:\n{_config.CnfSourceDir}", "CNF — Hive Queen", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private async void CnfBuildLocal_Click(object sender, RoutedEventArgs e) => await BuildLocalCnfAsync();
 
-    private void CnfPlayS_Click(object sender, RoutedEventArgs e) => _ = CnfRunAsync("series-s.cmd");
+    private void CnfPlayS_Click(object sender, RoutedEventArgs e) => _ = CnfLaunchDirectAsync("series-s");
 
-    private void CnfPlayX_Click(object sender, RoutedEventArgs e) => _ = CnfRunAsync("series-x.cmd");
+    private void CnfPlayX_Click(object sender, RoutedEventArgs e) => _ = CnfLaunchDirectAsync("series-x");
 
-    private async Task CnfRunAsync(string script)
+    private (string GameFolder, string GameExe) ResolveCnfGameTarget()
+    {
+        var gameFolder = _config.GameFolder;
+        if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder))
+        {
+            var gameDirFile = Path.Combine(CnfFolderPath, "game-dir.txt");
+            if (File.Exists(gameDirFile))
+                gameFolder = File.ReadAllText(gameDirFile).Trim().Trim('"').TrimEnd('\\', '/');
+        }
+
+        var gameExe = _config.GameExe;
+        if ((string.IsNullOrWhiteSpace(gameExe) || !File.Exists(gameExe)) && !string.IsNullOrWhiteSpace(gameFolder))
+            gameExe = Path.Combine(gameFolder, "game_scarlett_master.exe");
+
+        return (gameFolder ?? "", gameExe ?? "");
+    }
+
+    private async Task CnfLaunchDirectAsync(string consoleMode)
     {
         if (!CnfInstalled || _cnfRunning || _cnfBusy) return;
-        var path = Path.Combine(CnfFolderPath, script);
-        if (!File.Exists(path))
+
+        var (gameFolder, gameExe) = ResolveCnfGameTarget();
+        if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder) ||
+            string.IsNullOrWhiteSpace(gameExe) || !File.Exists(gameExe))
         {
-            LocBox.Show($"{script} is not in {CnfFolderPath}.", "CNF", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LocBox.Show(
+                this,
+                "Pasta do GTA (game_scarlett_master.exe) não encontrada.\nSelecione a pasta do jogo em Settings ou na engrenagem (⚙) desta aba.",
+                "CNF — Hive Queen",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
             return;
         }
 
         if (!SecurityService.VerifyBinaryBeforeLaunch(this, "cnf-larp", CnfExePath, "local-cnf", CnfLog))
             return;
-        if (!SecurityService.ScanThirdPartyBinariesAndWarn(this, _config.GameFolder, CnfFolderPath, CnfLog))
+        if (!SecurityService.ScanThirdPartyBinariesAndWarn(this, gameFolder, CnfFolderPath, CnfLog))
             return;
+
+        var dataDir = Path.Combine(CnfFolderPath, "data");
+        var cacheDir = Path.Combine(CnfFolderPath, "cache");
+        var logsDir = Path.Combine(CnfFolderPath, "logs");
+        var shaderDir = Path.Combine(CnfFolderPath, "shader-replace");
+        Directory.CreateDirectory(dataDir);
+        Directory.CreateDirectory(cacheDir);
+        Directory.CreateDirectory(logsDir);
+        try { File.WriteAllText(Path.Combine(CnfFolderPath, "game-dir.txt"), gameFolder); } catch { /* best-effort */ }
+
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["LARP_GAME_DIR"] = gameFolder,
+            ["LARP_DATA_DIR"] = dataDir,
+            ["LARP_CACHE_DIR"] = cacheDir
+        };
+        if (Directory.Exists(shaderDir))
+            env["LARP_SHADER_REPLACE"] = shaderDir;
+        else
+            CnfLog($"[AVISO] Pasta shader-replace não encontrada em {shaderDir}.");
+
+        var args = $"run \"{gameExe}\" --console {consoleMode} --execute";
 
         var cts = new CancellationTokenSource();
         _cnfCts = cts;
@@ -141,7 +222,12 @@ public partial class MainWindow
         var autoStopped = false;
         _cnfNote = null;
         UpdateCnfState();
-        CnfLog($"> {script}");
+
+        CnfLog($"[FONTE]   {_config.CnfSourceDir}");
+        CnfLog($"[BINÁRIO] {CnfExePath}");
+        if (Directory.Exists(shaderDir)) CnfLog($"[SHADERS] {shaderDir}");
+        CnfLog($"[JOGO]    {gameExe}");
+        CnfLog($"> \"{CnfExePath}\" {args}");
         try
         {
             void Line(string line)
@@ -156,13 +242,18 @@ public partial class MainWindow
                     cts.Cancel();
                 }
             }
-            var code = await ProcessRunner.RunInteractiveAsync("cmd.exe", $"/c {script}", CnfFolderPath, Line,
-                send => { _cnfSend = send; }, cts.Token);
-            CnfLog(autoStopped ? $"{script} closed: the game has exited, so the window was stopped." : $"{script} finished with code {code}.");
+            var code = await ProcessRunner.RunInteractiveAsync(
+                CnfExePath, args, CnfFolderPath, Line,
+                send => { _cnfSend = send; }, cts.Token, environment: env);
+            CnfLog(autoStopped
+                ? $"larp.exe ({consoleMode}) encerrado: o jogo foi fechado."
+                : $"larp.exe ({consoleMode}) finalizado com código {code}.");
         }
         catch (OperationCanceledException)
         {
-            CnfLog(autoStopped ? $"{script} closed: the game has exited, so the window was stopped." : $"{script} stopped.");
+            CnfLog(autoStopped
+                ? $"larp.exe ({consoleMode}) encerrado: o jogo foi fechado."
+                : $"larp.exe ({consoleMode}) interrompido.");
         }
         catch (Exception ex)
         {

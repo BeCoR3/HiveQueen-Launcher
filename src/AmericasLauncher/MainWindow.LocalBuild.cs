@@ -105,10 +105,12 @@ public partial class MainWindow
     {
         if (_cnfBusy || _cnfRunning) return;
         var forkDir = Paths.ResolveOriginPath("HiveQueen-CNF-Fork");
-        var repoDir = Directory.Exists(forkDir) && File.Exists(Path.Combine(forkDir, "Cargo.toml"))
-            ? forkDir
-            : !string.IsNullOrWhiteSpace(_config.CnfSourceDir) && Directory.Exists(_config.CnfSourceDir)
-                ? _config.CnfSourceDir
+        var repoDir = !string.IsNullOrWhiteSpace(_config.CnfSourceDir) &&
+                      Directory.Exists(_config.CnfSourceDir) &&
+                      File.Exists(Path.Combine(_config.CnfSourceDir, "Cargo.toml"))
+            ? _config.CnfSourceDir
+            : Directory.Exists(forkDir) && File.Exists(Path.Combine(forkDir, "Cargo.toml"))
+                ? forkDir
                 : Paths.ResolveOriginPath("CNF-Larp");
         if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
         {
@@ -119,7 +121,9 @@ public partial class MainWindow
         _cnfBusy = true;
         _cnfNote = $"Auditando segurança de {repoDir} antes de compilar...";
         UpdateCnfState();
-        CnfLog($"=== Auditoria & Compilar Localmente: {repoDir} ===");
+        CnfLog("=== Auditoria & Compilar Localmente ===");
+        CnfLog($"[FONTE]   {repoDir}");
+        CnfLog($"[SAÍDA]   {CnfFolderPath}");
         try
         {
             var (proceed, breachCount) = await SecurityService.RunPreBuildBreachGateAsync(this, repoDir, CnfLog, showGreenDialog: true);
@@ -160,6 +164,8 @@ public partial class MainWindow
             if (!string.IsNullOrWhiteSpace(_config.GameFolder) && Directory.Exists(_config.GameFolder))
                 File.WriteAllText(Path.Combine(CnfFolderPath, "game-dir.txt"), _config.GameFolder);
 
+            DeployCleanCnfLaunchScripts(repoDir, CnfFolderPath);
+
             var gitCommit = await SecurityService.TryReadGitCommitAsync(repoDir);
             var sha = SecurityService.RegisterCompiledBinary("cnf-larp", destExe, repoDir, Directory.Exists(shaderDst) ? shaderDst : null, gitCommit, breachCount);
             _config.CnfSourceDir = repoDir;
@@ -167,11 +173,14 @@ public partial class MainWindow
             _configService.Save(_config);
             UpdateHomeSecurityStatus();
 
-            CnfLog($"[OK] Implantado: {destExe}");
+            CnfLog($"[FONTE]   {repoDir}");
+            CnfLog($"[SAÍDA]   {destExe}");
+            if (Directory.Exists(shaderDst)) CnfLog($"[SHADERS] {shaderDst}");
+            if (!string.IsNullOrWhiteSpace(_config.GameFolder)) CnfLog($"[JOGO]    {_config.GameFolder}");
             CnfLog($"[SHA-256] Binário + Shaders + Commit ({gitCommit ?? "local"}) registrados: {sha}");
             _cnfNote = breachCount == 0
-                ? $"✔ 0 brechas | Compilado & SHA-256 registrado: {sha[..16]}..."
-                : $"Compilado ({breachCount} alerta(s)) | SHA-256: {sha[..16]}...";
+                ? $"✔ 0 brechas | Fonte: {Path.GetFileName(repoDir)} | Saída: {destExe}\nSHA-256: {sha[..16]}..."
+                : $"Compilado ({breachCount} alerta(s)) | Saída: {destExe} | SHA-256: {sha[..16]}...";
         }
         catch (Exception ex)
         {
@@ -182,6 +191,50 @@ public partial class MainWindow
         {
             _cnfBusy = false;
             UpdateCnfState();
+        }
+    }
+
+    private static void DeployCleanCnfLaunchScripts(string repoDir, string cnfFolder)
+    {
+        var pairs = new[]
+        {
+            ("series-s.cmd", "Play-SeriesS.cmd", "series-s"),
+            ("series-x.cmd", "Play-SeriesX.cmd", "series-x")
+        };
+
+        foreach (var (targetName, repoScriptName, consoleArg) in pairs)
+        {
+            var dest = Path.Combine(cnfFolder, targetName);
+            var src = Path.Combine(repoDir, "docs", "launchers", repoScriptName);
+            if (File.Exists(src))
+            {
+                File.Copy(src, dest, overwrite: true);
+                continue;
+            }
+
+            var content = string.Join("\r\n", new[]
+            {
+                "@echo off",
+                "setlocal",
+                $"REM Hive Queen Hardened Launcher Script ({consoleArg}) - Zero PowerShell, Zero Admin, Offline Enforced",
+                "set \"LARP_ROOT=%~dp0\"",
+                "if \"%LARP_ROOT:~-1%\"==\"\\\" set \"LARP_ROOT=%LARP_ROOT:~0,-1%\"",
+                "set \"GAME_DIR=\"",
+                "if exist \"%LARP_ROOT%\\game-dir.txt\" set /p GAME_DIR=<\"%LARP_ROOT%\\game-dir.txt\"",
+                "if \"%GAME_DIR%\"==\"\" (",
+                "    echo Create game-dir.txt next to this script containing the full path to your game folder.",
+                "    pause",
+                "    exit /b 1",
+                ")",
+                "set \"LARP_GAME_DIR=%GAME_DIR%\"",
+                "set \"LARP_DATA_DIR=%LARP_ROOT%\\data\"",
+                "set \"LARP_CACHE_DIR=%LARP_ROOT%\\cache\"",
+                "set \"LARP_SHADER_REPLACE=%LARP_ROOT%\\shader-replace\"",
+                $"\"%LARP_ROOT%\\larp.exe\" run \"%GAME_DIR%\\game_scarlett_master.exe\" --console {consoleArg} --execute %*",
+                "exit /b %errorlevel%",
+                ""
+            });
+            File.WriteAllText(dest, content, new UTF8Encoding(false));
         }
     }
 

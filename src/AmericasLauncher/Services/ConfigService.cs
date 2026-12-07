@@ -89,6 +89,12 @@ public sealed class ConfigService
 
         config.DarnerSourceDir = Paths.MigrateLegacyRootPath(config.DarnerSourceDir, "Darner-HiveQueen");
         config.CnfSourceDir = Paths.MigrateLegacyRootPath(config.CnfSourceDir, "CNF-Larp");
+        var hardenedForkDir = Paths.ResolveOriginPath("HiveQueen-CNF-Fork");
+        if ((string.IsNullOrWhiteSpace(config.CnfSourceDir) || !Directory.Exists(config.CnfSourceDir)) &&
+            Directory.Exists(hardenedForkDir))
+        {
+            config.CnfSourceDir = hardenedForkDir;
+        }
         config.NvidiaFolder = Paths.MigrateLegacyRootPath(config.NvidiaFolder, "GTA6.Xbox.v1.0.2.1-CYBERLEEK");
         config.GameFolder = Paths.MigrateLegacyRootPath(config.GameFolder, "GTA6.Xbox.v1.0.2.1-CYBERLEEK");
 

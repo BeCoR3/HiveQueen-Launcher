@@ -19,7 +19,24 @@ public sealed class RunnerService
         !string.IsNullOrWhiteSpace(CustomRunnersRoot) ? CustomRunnersRoot : Paths.Root;
 
     public static string SourceDir(RunnerProfile p) => Path.Combine(EffectiveRunnersRoot, "sources", p.Id);
-    public static string ExePath(RunnerProfile p) => Path.Combine(SourceDir(p), p.Exe);
+
+    public static string ExePath(RunnerProfile p)
+    {
+        var dir = SourceDir(p);
+        var configured = Path.Combine(dir, p.Exe);
+        if (File.Exists(configured)) return configured;
+
+        // Custom runners default to target\release\victory.exe in runners.json, but may build larp.exe, darner.exe, etc.
+        if (p.Exe.Contains("target", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var candidate in new[] { "victory.exe", "larp.exe", "darner.exe", "leila.exe" })
+            {
+                var path = Path.Combine(dir, "target", "release", candidate);
+                if (File.Exists(path)) return path;
+            }
+        }
+        return configured;
+    }
     public static string PipelineCacheDir =>
         !string.IsNullOrWhiteSpace(CustomCacheRoot)
             ? CustomCacheRoot
@@ -444,7 +461,10 @@ public sealed class RunnerService
                     "\"the device supports SM 0x65 only\" (not a Rust/cargo runner?).");
         }
 
+        var builtExe = ExePath(p);
         config.InstalledVersions[p.Id] = after;
+        log($"[FONTE]   {dir}");
+        log($"[BINÁRIO] {builtExe}");
         log($"[ok] {p.Name} is ready ({after}).");
         return true;
     }

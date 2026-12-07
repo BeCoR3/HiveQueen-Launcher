@@ -73,13 +73,35 @@ public sealed class LaunchService
         // block inside victory.exe. A file never blocks the game, and the game also survives the launcher closing.
         ct.ThrowIfCancellationRequested();
         var args = FormatArgs(LaunchOptionsService.ComposeArgs(p.LaunchArgs, options), gameFolder, gameExe);
+        var isLarpExe = Path.GetFileName(exe).Equals("larp.exe", StringComparison.OrdinalIgnoreCase);
+        if (isLarpExe)
+        {
+            if (!env.ContainsKey("LARP_GAME_DIR")) env["LARP_GAME_DIR"] = gameFolder;
+            if (!env.ContainsKey("LARP_DATA_DIR"))
+                env["LARP_DATA_DIR"] = Path.Combine(Paths.Root, "larp-runners", p.Id, "data");
+            if (!env.ContainsKey("LARP_CACHE_DIR"))
+                env["LARP_CACHE_DIR"] = Path.Combine(Paths.Root, "larp-runners", p.Id, "cache");
+            if (!env.ContainsKey("LARP_SHADER_REPLACE"))
+            {
+                var exeShaders = Path.Combine(workDir, "shader-replace");
+                var targetShaders = Path.Combine(RunnerService.SourceDir(p), "target", "shader-replace");
+                if (Directory.Exists(exeShaders)) env["LARP_SHADER_REPLACE"] = exeShaders;
+                else if (Directory.Exists(targetShaders)) env["LARP_SHADER_REPLACE"] = targetShaders;
+            }
+            Directory.CreateDirectory(env["LARP_DATA_DIR"]!);
+            Directory.CreateDirectory(env["LARP_CACHE_DIR"]!);
+            if (consoleMode != "off" && !args.Contains("--console", StringComparison.OrdinalIgnoreCase))
+                args += consoleMode == "s" ? " --console series-s" : " --console series-x";
+        }
         var envConsole = (p.UsesConsoleEnv && consoleMode != "off")
             ? (consoleMode == "s" ? "lockhart" : "anaconda")
             : null;
-        if (p.SupportsConsole && !p.UsesConsoleEnv && consoleMode != "off")
+        if (p.SupportsConsole && !p.UsesConsoleEnv && consoleMode != "off" && !args.Contains("--console", StringComparison.OrdinalIgnoreCase))
             args += consoleMode == "s" ? " --console series-s" : " --console series-x";
-        if (p.SupportsConsole)
+        if (p.SupportsConsole || isLarpExe)
             log($"Console: {(consoleMode == "off" ? "OFF" : consoleMode == "s" ? "Xbox Series S" : "Xbox Series X")}");
+        log($"[BINÁRIO] {exe}");
+        log($"[JOGO]    {gameExe}");
         log($"> {args}");
 
         Directory.CreateDirectory(Path.GetDirectoryName(GameLogPath)!);
