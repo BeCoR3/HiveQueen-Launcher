@@ -583,7 +583,7 @@ public static class SecurityService
         if (string.IsNullOrWhiteSpace(repoPath) || !Directory.Exists(repoPath)) return list;
 
         var skipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { ".git", "target", "bin", "obj", "node_modules", ".vs", "d3d12ma" };
+            { ".git", "target", "bin", "obj", "node_modules", ".vs", "d3d12ma", "vendor" };
         var codeExt = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".rs", ".cs", ".ps1", ".cmd", ".bat", ".manifest", ".toml" };
         var textExt = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
