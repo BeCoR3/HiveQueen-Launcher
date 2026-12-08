@@ -1937,6 +1937,54 @@
                                      Text="F9 shows the performance panel (frame rate and time, memory); F10 the settings menu: the upscaler (DLSS or FSR) with its mode and sharpening, frame generation (by DLSS or FSR) and Reflex, kept for the next launch."/>
                         </StackPanel>
                       </Border>
+
+                      <Border Background="#FFFFFF" BorderBrush="#F3C669" BorderThickness="1.5" CornerRadius="16"
+                              Padding="20,16,20,18" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                        <Expander Style="{StaticResource CardExpanderStyle}" IsExpanded="False">
+                          <Expander.Header>
+                            <StackPanel>
+                              <TextBlock Text="2b. Opções Avançadas (Opt-In Transparente: NV Profile &amp; MFG)" FontSize="14.5" FontWeight="Bold" Foreground="#2F1D0E"/>
+                              <TextBlock Text="Desativadas por padrão. Permite aplicar Perfil NVIDIA Shader Heap (0x001ABC0F) e MFG para placas RTX 20/30 com trava SHA-256, sem scripts .bat." FontSize="12" Foreground="#6E4B2A" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                          </Expander.Header>
+                          <StackPanel Margin="0,12,0,0">
+                            <!-- A: NVIDIA Shader Heap Profile -->
+                            <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
+                              <StackPanel>
+                                <TextBlock Text="A) Perfil NVIDIA Shader Heap (0x001ABC0F — Opcional)" FontSize="13" FontWeight="Bold" Foreground="#2F1D0E"/>
+                                <TextBlock Text="O binário larp.exe é estritamente somente leitura. Este botão usa apenas System32\nvapi64.dll para gravar ou remover o tamanho do Shader Heap para larp.exe, mediante confirmação explícita."
+                                           FontSize="11.5" Foreground="#6E4B2A" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <TextBlock x:Name="CnfNvProfileStatusText" Text="Clique em Atualizar Status para ler o perfil atual no driver NVIDIA."
+                                           FontSize="12" FontWeight="SemiBold" Foreground="#92400E" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                  <Button Style="{StaticResource SecondaryButton}" Content="🔍  Atualizar Status" Margin="0,0,8,6" Click="CnfNvRefresh_Click"/>
+                                  <Button Style="{StaticResource HoneyPrimaryButton}" Content="Aplicar 1024 MB" Margin="0,0,8,6" Click="CnfNvApply1024_Click"/>
+                                  <Button Style="{StaticResource HoneyPrimaryButton}" Content="Aplicar 2048 MB (Recomendado)" Margin="0,0,8,6" Click="CnfNvApply2048_Click"/>
+                                  <Button Style="{StaticResource SecondaryButton}" Content="Remover Perfil" Margin="0,0,0,6" Click="CnfNvRemove_Click"/>
+                                </WrapPanel>
+                              </StackPanel>
+                            </Border>
+
+                            <!-- B: MFG Unlocker (Opt-In with SHA-256 Lock) -->
+                            <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                              <StackPanel>
+                                <TextBlock Text="B) MFG Unlocker para Placas RTX 20/30 (Opt-In com Trava SHA-256)" FontSize="13" FontWeight="Bold" Foreground="#2F1D0E"/>
+                                <TextBlock Text="Nenhum mod, pasta mods\ ou winmm.dll é carregado automaticamente. Se você precisa de MFG em uma GPU mais antiga, selecione sua própria DLL auditada: o Hive Queen fixa o SHA-256 e o larp.exe recusa carregar se o hash em disco divergir."
+                                           FontSize="11.5" Foreground="#6E4B2A" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <CheckBox x:Name="CnfMfgOptInCheckBox" Content="Ativar carregamento explícito da DLL MFG abaixo (trava SHA-256 obrigatória)"
+                                          FontSize="12" FontWeight="SemiBold" Foreground="#2F1D0E" Margin="0,0,0,8"
+                                          Checked="CnfMfgOptIn_Changed" Unchecked="CnfMfgOptIn_Changed"/>
+                                <TextBlock x:Name="CnfMfgPathText" Text="DLL selecionada: (nenhuma)" FontFamily="Consolas" FontSize="11.5" Foreground="#5C3D22" TextWrapping="Wrap" Margin="0,0,0,2"/>
+                                <TextBlock x:Name="CnfMfgShaText" Text="SHA-256 fixado:  (nenhum)" FontFamily="Consolas" FontSize="11.5" Foreground="#5C3D22" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                  <Button Style="{StaticResource HoneyPrimaryButton}" Content="📂  Selecionar DLL MFG &amp; Fixar SHA-256" Margin="0,0,8,6" Click="CnfMfgBrowse_Click"/>
+                                  <Button Style="{StaticResource SecondaryButton}" Content="Limpar / Desativar" Margin="0,0,0,6" Click="CnfMfgClear_Click"/>
+                                </WrapPanel>
+                              </StackPanel>
+                            </Border>
+                          </StackPanel>
+                        </Expander>
+                      </Border>
                       <Border Background="#FFFFFF" BorderBrush="#F3C669" BorderThickness="1.5" CornerRadius="16"
                               Padding="20,16,20,18" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
                         <Expander Style="{StaticResource CardExpanderStyle}" IsExpanded="False">

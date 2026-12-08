@@ -40,7 +40,16 @@ public sealed class AppConfig
     public string DarnerSourceDir { get; set; } = @"C:\GTA 6 ORIGIN\Darner-HiveQueen";
 
     /// <summary>Local hardened source repository for CNF-Larp.</summary>
-    public string CnfSourceDir { get; set; } = @"C:\GTA 6 ORIGIN\CNF-Larp";
+    public string CnfSourceDir { get; set; } = @"C:\GTA 6 ORIGIN\HiveQueen-CNF-Fork";
+
+    /// <summary>Transparent opt-in MFG Unlocker (legacy RTX 20/30 GPUs). Off by default.</summary>
+    public bool CnfMfgOptInEnabled { get; set; } = false;
+
+    /// <summary>Absolute path to user-selected, audited MFG DLL (only used when CnfMfgOptInEnabled is true).</summary>
+    public string CnfMfgDllPath { get; set; } = "";
+
+    /// <summary>Pinned 64-char lowercase SHA-256 of CnfMfgDllPath verified by both HiveQueen and larp.exe.</summary>
+    public string CnfMfgDllSha256 { get; set; } = "";
 
     /// <summary>Launcher language code, including "fa" for Persian.</summary>
     public string Language { get; set; } = "en";

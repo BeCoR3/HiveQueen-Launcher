@@ -70,6 +70,136 @@ public partial class MainWindow
         CnfPlaySButton.IsEnabled = installed && !_cnfBusy && !_cnfRunning;
         CnfPlayXButton.IsEnabled = installed && !_cnfBusy && !_cnfRunning;
         CnfStopButton.IsEnabled = _cnfRunning;
+        UpdateCnfOptInState();
+    }
+
+    private bool _cnfOptInUpdating;
+
+    private void UpdateCnfOptInState()
+    {
+        if (CnfMfgOptInCheckBox == null) return;
+        _cnfOptInUpdating = true;
+        try
+        {
+            var hasDll = !string.IsNullOrWhiteSpace(_config.CnfMfgDllPath) &&
+                         !string.IsNullOrWhiteSpace(_config.CnfMfgDllSha256);
+            CnfMfgOptInCheckBox.IsChecked = _config.CnfMfgOptInEnabled && hasDll;
+            CnfMfgOptInCheckBox.IsEnabled = hasDll && !_cnfRunning;
+            CnfMfgPathText.Text = hasDll
+                ? $"DLL selecionada: {_config.CnfMfgDllPath}"
+                : "DLL selecionada: (nenhuma — desativado por padrão)";
+            CnfMfgShaText.Text = hasDll
+                ? $"SHA-256 fixado:  {_config.CnfMfgDllSha256}"
+                : "SHA-256 fixado:  (nenhum)";
+        }
+        finally
+        {
+            _cnfOptInUpdating = false;
+        }
+    }
+
+    private void CnfNvRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        var st = NvProfileService.QueryStatus("larp.exe");
+        if (CnfNvProfileStatusText != null) CnfNvProfileStatusText.Text = st.Message;
+        CnfLog($"[NV-PROFILE] {st.Message}");
+    }
+
+    private void CnfNvApply1024_Click(object sender, RoutedEventArgs e) => ApplyNvShaderHeapWithConsent(1024);
+
+    private void CnfNvApply2048_Click(object sender, RoutedEventArgs e) => ApplyNvShaderHeapWithConsent(2048);
+
+    private void ApplyNvShaderHeapWithConsent(uint mb)
+    {
+        var confirm = LocBox.Show(
+            this,
+            $"Deseja aplicar o Perfil NVIDIA Shader Heap para larp.exe?\n\n" +
+            $"• Biblioteca usada: System32\\nvapi64.dll (somente System32)\n" +
+            $"• Perfil DRS: HiveQueen Larp\n" +
+            $"• Executável alvo: larp.exe\n" +
+            $"• ID da configuração: 0x001ABC0F (Shader Heap Size)\n" +
+            $"• Novo valor: {mb} MB (0x{mb << 20:X8} bytes)\n\n" +
+            $"Nenhum script .bat será executado e o larp.exe continua somente leitura.",
+            "Confirmar Perfil NVIDIA — Hive Queen",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        var (ok, msg) = NvProfileService.ApplyShaderHeapMb(mb, "larp.exe");
+        if (CnfNvProfileStatusText != null) CnfNvProfileStatusText.Text = msg;
+        CnfLog($"[NV-PROFILE] {(ok ? "OK" : "ERRO")}: {msg}");
+        LocBox.Show(this, msg, "Perfil NVIDIA — Hive Queen", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void CnfNvRemove_Click(object sender, RoutedEventArgs e)
+    {
+        var confirm = LocBox.Show(
+            this,
+            "Remover o perfil customizado NVIDIA DRS para larp.exe e voltar ao padrão do driver?",
+            "Remover Perfil NVIDIA — Hive Queen",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        var (ok, msg) = NvProfileService.RemoveProfile("larp.exe");
+        if (CnfNvProfileStatusText != null) CnfNvProfileStatusText.Text = msg;
+        CnfLog($"[NV-PROFILE] {(ok ? "OK" : "ERRO")}: {msg}");
+        LocBox.Show(this, msg, "Perfil NVIDIA — Hive Queen", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
+    private void CnfMfgOptIn_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_cnfOptInUpdating) return;
+        _config.CnfMfgOptInEnabled = CnfMfgOptInCheckBox.IsChecked == true;
+        _configService.Save(_config);
+        CnfLog(_config.CnfMfgOptInEnabled
+            ? $"[OPT-IN MFG] Ativado com trava SHA-256 ({_config.CnfMfgDllSha256[..16]}...)."
+            : "[OPT-IN MFG] Desativado pelo usuário.");
+        UpdateCnfOptInState();
+    }
+
+    private void CnfMfgBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Selecionar DLL de MFG Unlocker auditada (.dll)",
+            Filter = "Dynamic Link Library (*.dll)|*.dll",
+            CheckFileExists = true
+        };
+        if (dlg.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dlg.FileName)) return;
+
+        var fullPath = Path.GetFullPath(dlg.FileName);
+        var sha = SecurityService.ComputeSha256(fullPath);
+        var confirm = LocBox.Show(
+            this,
+            $"Você está prestes a fixar esta DLL externa para carregamento Opt-In (placas RTX 20/30):\n\n" +
+            $"• Arquivo: {fullPath}\n" +
+            $"• SHA-256: {sha}\n\n" +
+            $"AVISO DE TRANSPARÊNCIA:\n" +
+            $"DLLs de terceiros executam código nativo no processo do jogo. Use apenas arquivos que você mesmo auditou.\n" +
+            $"O larp.exe verificará este SHA-256 exato em disco antes de carregar e recusará se o arquivo mudar.\n\n" +
+            $"Deseja fixar este SHA-256 e ativar o MFG Opt-In?",
+            "Confirmar MFG Opt-In (SHA-256) — Hive Queen",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        _config.CnfMfgDllPath = fullPath;
+        _config.CnfMfgDllSha256 = sha;
+        _config.CnfMfgOptInEnabled = true;
+        _configService.Save(_config);
+        CnfLog($"[OPT-IN MFG] DLL fixada: {fullPath} | SHA-256: {sha}");
+        UpdateCnfOptInState();
+    }
+
+    private void CnfMfgClear_Click(object sender, RoutedEventArgs e)
+    {
+        _config.CnfMfgOptInEnabled = false;
+        _config.CnfMfgDllPath = "";
+        _config.CnfMfgDllSha256 = "";
+        _configService.Save(_config);
+        CnfLog("[OPT-IN MFG] Configuração limpa e desativada.");
+        UpdateCnfOptInState();
     }
 
     private void CnfGear_Click(object sender, RoutedEventArgs e) => CnfGearMenu.IsOpen = true;
@@ -213,6 +343,34 @@ public partial class MainWindow
             env["LARP_SHADER_REPLACE"] = shaderDir;
         else
             CnfLog($"[AVISO] Pasta shader-replace não encontrada em {shaderDir}.");
+
+        if (_config.CnfMfgOptInEnabled && !string.IsNullOrWhiteSpace(_config.CnfMfgDllPath))
+        {
+            if (!File.Exists(_config.CnfMfgDllPath))
+            {
+                CnfLog($"[BLOQUEADO][OPT-IN MFG] DLL configurada não encontrada: {_config.CnfMfgDllPath}");
+                LocBox.Show(this, $"A DLL MFG Opt-In não foi encontrada:\n{_config.CnfMfgDllPath}", "Hive Queen — MFG Opt-In", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+            var liveMfgSha = SecurityService.ComputeSha256(_config.CnfMfgDllPath);
+            if (!string.Equals(liveMfgSha, _config.CnfMfgDllSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                CnfLog($"[BLOQUEADO][OPT-IN MFG] Divergência SHA-256 em {_config.CnfMfgDllPath}! Esperado: {_config.CnfMfgDllSha256} | Atual: {liveMfgSha}");
+                LocBox.Show(
+                    this,
+                    $"Lançamento BLOQUEADO: a DLL MFG foi modificada em disco!\n\n" +
+                    $"Arquivo:  {_config.CnfMfgDllPath}\n" +
+                    $"Esperado: {_config.CnfMfgDllSha256}\n" +
+                    $"Atual:    {liveMfgSha}",
+                    "Hive Queen — Bloqueio SHA-256 (MFG)",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                return;
+            }
+            env["HIVEQUEEN_EXPLICIT_MFG_DLL"] = Path.GetFullPath(_config.CnfMfgDllPath);
+            env["HIVEQUEEN_EXPLICIT_MFG_SHA256"] = liveMfgSha;
+            CnfLog($"[OPT-IN MFG] DLL verificada ({liveMfgSha[..16]}...): {_config.CnfMfgDllPath}");
+        }
 
         var args = $"run \"{gameExe}\" --console {consoleMode} --execute";
 
