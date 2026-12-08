@@ -723,25 +723,67 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Top-Left Honeycomb Crest Logo -->
+                    <!-- Top-Left Floating Futuristic Cyber-Hive Emblem (Zero Box, Naturally Integrated) -->
                     <StackPanel Grid.Row="0" HorizontalAlignment="Center">
-                        <Border CornerRadius="22" BorderBrush="#88F59E0B" BorderThickness="1.5" Background="#0B0D12" Padding="2" Effect="{StaticResource CardShadow}">
-                            <Image Source="/assets/hivequeen-logo.png" FlowDirection="LeftToRight"
-                                   Width="84"
-                                   Height="84"
-                                   Stretch="Uniform"
-                                   RenderOptions.BitmapScalingMode="HighQuality"/>
-                        </Border>
+                        <Viewbox Width="88" Height="88" Margin="0,4,0,2" HorizontalAlignment="Center">
+                            <Canvas Width="120" Height="120">
+                                <!-- Subtle ambient energy glow behind emblem (no box!) -->
+                                <Ellipse Width="96" Height="96" Canvas.Left="12" Canvas.Top="14" Opacity="0.28">
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush>
+                                            <GradientStop Color="#FBBF24" Offset="0.0"/>
+                                            <GradientStop Color="#00F59E0B" Offset="1.0"/>
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+                                <!-- Outer fractured futuristic hexagon aura -->
+                                <Polygon Points="60,8 106,34 106,86 60,112 14,86 14,34"
+                                         Stroke="#6638BDF8" StrokeThickness="1.6" Fill="Transparent"/>
+                                <!-- High-contrast Electric Gold Crown -->
+                                <Path Data="M22,74 L14,38 L39,55 L60,18 L81,55 L106,38 L98,74 Z"
+                                      Stroke="#FFF7CC" StrokeThickness="1.6" StrokeLineJoin="Round">
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Color="#FFF4B8" Offset="0.0"/>
+                                            <GradientStop Color="#FBBF24" Offset="0.45"/>
+                                            <GradientStop Color="#EA580C" Offset="1.0"/>
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
+                                    <Path.Effect>
+                                        <DropShadowEffect Color="#F59E0B" BlurRadius="14" ShadowDepth="0" Opacity="0.75"/>
+                                    </Path.Effect>
+                                </Path>
+                                <!-- Crown Base Band -->
+                                <Path Data="M25,80 L95,80 L91,89 L29,89 Z" Stroke="#FDE68A" StrokeThickness="1.2">
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#D97706" Offset="0.0"/>
+                                            <GradientStop Color="#FDE047" Offset="0.5"/>
+                                            <GradientStop Color="#D97706" Offset="1.0"/>
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
+                                </Path>
+                                <!-- Glowing Cyber-Cyan Hexagonal Reactor Core -->
+                                <Polygon Points="60,44 75,52.5 75,69.5 60,78 45,69.5 45,52.5"
+                                         Fill="#0F172A" Stroke="#38BDF8" StrokeThickness="2.2">
+                                    <Polygon.Effect>
+                                        <DropShadowEffect Color="#38BDF8" BlurRadius="12" ShadowDepth="0" Opacity="0.9"/>
+                                    </Polygon.Effect>
+                                </Polygon>
+                                <Polygon Points="60,51 69,56 69,66 60,71 51,66 51,56" Fill="#7DD3FC" Opacity="0.95"/>
+                                <Ellipse Width="8" Height="8" Canvas.Left="56" Canvas.Top="57" Fill="#FFFFFF"/>
+                            </Canvas>
+                        </Viewbox>
                         <TextBlock Text="HIVE QUEEN"
-                                   Margin="0,10,0,2"
-                                   FontSize="15.5"
+                                   Margin="0,6,0,2"
+                                   FontSize="16"
                                    FontWeight="Bold"
                                    Foreground="#F8FAFC"
                                    HorizontalAlignment="Center"/>
                         <TextBlock Text="CYBER-HIVE · SECURITY LAUNCHER"
                                    FontSize="9.5"
                                    FontWeight="Bold"
-                                   Foreground="#F59E0B"
+                                   Foreground="#38BDF8"
                                    HorizontalAlignment="Center"/>
                     </StackPanel>
 
@@ -1178,26 +1220,51 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- Queen Bee Mascot Illustration -->
-                                        <Border Grid.Column="0"
-                                                Background="#0B0D12"
-                                                BorderBrush="#44F59E0B"
-                                                BorderThickness="2"
-                                                CornerRadius="18"
-                                                Padding="2"
-                                                VerticalAlignment="Center"
-                                                Effect="{StaticResource CardShadow}">
-                                            <Image Source="/assets/hivequeen-mascot.png"
-                                                   FlowDirection="LeftToRight"
-                                                   Width="112"
-                                                   Height="112"
-                                                   Stretch="Uniform"
-                                                   RenderOptions.BitmapScalingMode="HighQuality">
-                                                <Image.Clip>
-                                                    <RectangleGeometry Rect="0,0,112,112" RadiusX="15" RadiusY="15"/>
-                                                </Image.Clip>
-                                            </Image>
-                                        </Border>
+                                        <!-- Floating Cyber-Hive Crest (Zero Box, Naturally Integrated) -->
+                                        <Viewbox Grid.Column="0" Width="108" Height="108" VerticalAlignment="Center">
+                                            <Canvas Width="120" Height="120">
+                                                <Ellipse Width="104" Height="104" Canvas.Left="8" Canvas.Top="10" Opacity="0.32">
+                                                    <Ellipse.Fill>
+                                                        <RadialGradientBrush>
+                                                            <GradientStop Color="#FBBF24" Offset="0.0"/>
+                                                            <GradientStop Color="#00F59E0B" Offset="1.0"/>
+                                                        </RadialGradientBrush>
+                                                    </Ellipse.Fill>
+                                                </Ellipse>
+                                                <Polygon Points="60,8 106,34 106,86 60,112 14,86 14,34"
+                                                         Stroke="#7738BDF8" StrokeThickness="1.8" Fill="Transparent"/>
+                                                <Path Data="M22,74 L14,38 L39,55 L60,18 L81,55 L106,38 L98,74 Z"
+                                                      Stroke="#FFF7CC" StrokeThickness="1.8" StrokeLineJoin="Round">
+                                                    <Path.Fill>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                            <GradientStop Color="#FFF4B8" Offset="0.0"/>
+                                                            <GradientStop Color="#FBBF24" Offset="0.45"/>
+                                                            <GradientStop Color="#EA580C" Offset="1.0"/>
+                                                        </LinearGradientBrush>
+                                                    </Path.Fill>
+                                                    <Path.Effect>
+                                                        <DropShadowEffect Color="#F59E0B" BlurRadius="16" ShadowDepth="0" Opacity="0.8"/>
+                                                    </Path.Effect>
+                                                </Path>
+                                                <Path Data="M25,80 L95,80 L91,89 L29,89 Z" Stroke="#FDE68A" StrokeThickness="1.2">
+                                                    <Path.Fill>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                            <GradientStop Color="#D97706" Offset="0.0"/>
+                                                            <GradientStop Color="#FDE047" Offset="0.5"/>
+                                                            <GradientStop Color="#D97706" Offset="1.0"/>
+                                                        </LinearGradientBrush>
+                                                    </Path.Fill>
+                                                </Path>
+                                                <Polygon Points="60,44 75,52.5 75,69.5 60,78 45,69.5 45,52.5"
+                                                         Fill="#0F172A" Stroke="#38BDF8" StrokeThickness="2.4">
+                                                    <Polygon.Effect>
+                                                        <DropShadowEffect Color="#38BDF8" BlurRadius="14" ShadowDepth="0" Opacity="0.95"/>
+                                                    </Polygon.Effect>
+                                                </Polygon>
+                                                <Polygon Points="60,51 69,56 69,66 60,71 51,66 51,56" Fill="#7DD3FC" Opacity="0.95"/>
+                                                <Ellipse Width="8" Height="8" Canvas.Left="56" Canvas.Top="57" Fill="#FFFFFF"/>
+                                            </Canvas>
+                                        </Viewbox>
 
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                             <WrapPanel Margin="0,0,0,8">
