@@ -41,7 +41,7 @@ public partial class MainWindow
             Text = s.Label.ToUpperInvariant(),
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0x4B, 0x2A)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xCB, 0xD5, 0xE1)),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 4),
             ToolTip = s.Hint
