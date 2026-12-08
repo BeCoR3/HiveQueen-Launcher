@@ -91,11 +91,40 @@ public partial class MainWindow
             CnfMfgShaText.Text = hasDll
                 ? $"SHA-256 fixado:  {_config.CnfMfgDllSha256}"
                 : "SHA-256 fixado:  (nenhum)";
+            if (CnfHdrCheckBox != null) CnfHdrCheckBox.IsChecked = _config.CnfHdrEnabled;
+            if (CnfHdrPaperWhiteBox != null) CnfHdrPaperWhiteBox.Text = string.IsNullOrWhiteSpace(_config.CnfHdrPaperWhite) ? "150" : _config.CnfHdrPaperWhite;
+            if (CnfHdrMaxNitsBox != null) CnfHdrMaxNitsBox.Text = _config.CnfHdrMaxNits ?? "";
+            if (CnfFgBackendCombo != null)
+            {
+                var fg = string.IsNullOrWhiteSpace(_config.CnfFgBackend) ? "auto" : _config.CnfFgBackend;
+                var idx = 0;
+                for (var i = 0; i < CnfFgBackendCombo.Items.Count; i++)
+                {
+                    if (CnfFgBackendCombo.Items[i] is System.Windows.Controls.ComboBoxItem item &&
+                        string.Equals((string?)item.Tag, fg, StringComparison.OrdinalIgnoreCase))
+                    {
+                        idx = i;
+                        break;
+                    }
+                }
+                CnfFgBackendCombo.SelectedIndex = idx;
+            }
         }
         finally
         {
             _cnfOptInUpdating = false;
         }
+    }
+
+    private void CnfDisplayOpt_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_cnfOptInUpdating || !IsLoaded) return;
+        _config.CnfHdrEnabled = CnfHdrCheckBox?.IsChecked == true;
+        _config.CnfHdrPaperWhite = (CnfHdrPaperWhiteBox?.Text ?? "150").Trim();
+        _config.CnfHdrMaxNits = (CnfHdrMaxNitsBox?.Text ?? "").Trim();
+        if (CnfFgBackendCombo?.SelectedItem is System.Windows.Controls.ComboBoxItem { Tag: string tag })
+            _config.CnfFgBackend = tag;
+        _configService.Save(_config);
     }
 
     private void CnfNvRefresh_Click(object sender, RoutedEventArgs e)
@@ -343,6 +372,29 @@ public partial class MainWindow
             env["LARP_SHADER_REPLACE"] = shaderDir;
         else
             CnfLog($"[AVISO] Pasta shader-replace não encontrada em {shaderDir}.");
+
+        var dlssDir = Path.Combine(CnfFolderPath, "dlss");
+        if (Directory.Exists(dlssDir))
+            env["LARP_DLSS_PATH"] = dlssDir;
+        var streamlineDir = Path.Combine(CnfFolderPath, "streamline");
+        if (Directory.Exists(streamlineDir))
+            env["LARP_STREAMLINE_DIR"] = streamlineDir;
+
+        if (_config.CnfHdrEnabled)
+        {
+            env["LARP_HDR"] = "1";
+            if (!string.IsNullOrWhiteSpace(_config.CnfHdrPaperWhite))
+                env["LARP_HDR_PAPER_WHITE"] = _config.CnfHdrPaperWhite.Trim();
+            if (!string.IsNullOrWhiteSpace(_config.CnfHdrMaxNits))
+                env["LARP_HDR_MAX_NITS"] = _config.CnfHdrMaxNits.Trim();
+            CnfLog($"[HDR10] Ativado (LARP_HDR=1, PaperWhite={env.GetValueOrDefault("LARP_HDR_PAPER_WHITE", "150")})");
+        }
+        if (!string.IsNullOrWhiteSpace(_config.CnfFgBackend) &&
+            !string.Equals(_config.CnfFgBackend, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            env["LARP_FG_BACKEND"] = _config.CnfFgBackend.Trim();
+            CnfLog($"[FG-BACKEND] Forçado para: {_config.CnfFgBackend}");
+        }
 
         if (_config.CnfMfgOptInEnabled && !string.IsNullOrWhiteSpace(_config.CnfMfgDllPath))
         {

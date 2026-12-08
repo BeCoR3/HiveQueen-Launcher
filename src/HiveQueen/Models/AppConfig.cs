@@ -51,6 +51,18 @@ public sealed class AppConfig
     /// <summary>Pinned 64-char lowercase SHA-256 of CnfMfgDllPath verified by both HiveQueen and larp.exe.</summary>
     public string CnfMfgDllSha256 { get; set; } = "";
 
+    /// <summary>Enable HDR10 presentation (LARP_HDR=1, requires Windows HDR ON).</summary>
+    public bool CnfHdrEnabled { get; set; } = false;
+
+    /// <summary>HDR10 SDR UI paper white brightness in nits (80-500, default 150).</summary>
+    public string CnfHdrPaperWhite { get; set; } = "150";
+
+    /// <summary>Optional HDR10 peak luminance override in nits (empty = display EDID).</summary>
+    public string CnfHdrMaxNits { get; set; } = "";
+
+    /// <summary>Frame Generation backend: "auto", "ngx" (Larp native), or "streamline".</summary>
+    public string CnfFgBackend { get; set; } = "auto";
+
     /// <summary>Launcher language code, including "fa" for Persian.</summary>
     public string Language { get; set; } = "en";
 
