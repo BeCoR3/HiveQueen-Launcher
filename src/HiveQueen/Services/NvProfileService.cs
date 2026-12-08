@@ -28,6 +28,7 @@ public static class NvProfileService
     private const int NvApiExecutableNotFound = -166;
     private const int UnicodeLen = 2048;
 
+    private const uint IdInitialize = 0x0150E828;
     private const uint IdCreateSession = 0x0694D52E;
     private const uint IdDestroySession = 0xDAD9CFF8;
     private const uint IdLoadSettings = 0x375DBD6B;
@@ -54,6 +55,9 @@ public static class NvProfileService
     private delegate IntPtr QueryInterfaceDelegate(uint id);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int InitializeDelegate();
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CreateSessionDelegate(out IntPtr session);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -66,13 +70,13 @@ public static class NvProfileService
     private delegate int DeleteProfileDelegate(IntPtr session, IntPtr profileHandle);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int FindProfileByNameDelegate(IntPtr session, [MarshalAs(UnmanagedType.LPWStr)] string name, out IntPtr profileHandle);
+    private delegate int FindProfileByNameDelegate(IntPtr session, IntPtr nameUnicode2048, out IntPtr profileHandle);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int CreateApplicationDelegate(IntPtr session, IntPtr profileHandle, IntPtr appBuf);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate int FindApplicationByNameDelegate(IntPtr session, [MarshalAs(UnmanagedType.LPWStr)] string appName, out IntPtr profileHandle, IntPtr appBuf);
+    private delegate int FindApplicationByNameDelegate(IntPtr session, IntPtr appNameUnicode2048, out IntPtr profileHandle, IntPtr appBuf);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate int GetSettingDelegate(IntPtr session, IntPtr profileHandle, uint settingId, IntPtr settingBuf);
@@ -142,8 +146,23 @@ public static class NvProfileService
                 error = "nvapi_QueryInterface não encontrada em nvapi64.dll.";
                 return null;
             }
+            var qi = Marshal.GetDelegateForFunctionPointer<QueryInterfaceDelegate>(qiPtr);
+            var initPtr = qi(IdInitialize);
+            if (initPtr == IntPtr.Zero)
+            {
+                FreeLibrary(mod);
+                error = "NvAPI_Initialize não encontrada em nvapi64.dll.";
+                return null;
+            }
+            var initRc = Marshal.GetDelegateForFunctionPointer<InitializeDelegate>(initPtr)();
+            if (initRc != NvApiOk)
+            {
+                FreeLibrary(mod);
+                error = $"NvAPI_Initialize falhou (código {initRc}). Driver NVIDIA ativo?";
+                return null;
+            }
             error = "";
-            return new NvApiHandle(mod, Marshal.GetDelegateForFunctionPointer<QueryInterfaceDelegate>(qiPtr));
+            return new NvApiHandle(mod, qi);
         }
 
         public T Get<T>(uint id) where T : Delegate
@@ -190,23 +209,30 @@ public static class NvProfileService
             ZeroMemory(appBuf, ApplicationSize);
             Marshal.WriteInt32(appBuf, 0, (int)StructVersion(ApplicationSize, 1));
 
-            rc = findApp(session, exeName, out var profileHandle, appBuf);
+            var exeBuf = AllocUnicode2048(exeName);
+            try { rc = findApp(session, exeBuf, out var profileHandle, appBuf); }
+            finally { Marshal.FreeHGlobal(exeBuf); }
             if (rc == NvApiExecutableNotFound)
                 return new NvProfileStatus(true, false, "", null, $"Nenhum perfil customizado encontrado para {exeName} (usando padrão do driver).");
             if (rc != NvApiOk)
                 return new NvProfileStatus(true, false, "", null, $"Erro ao consultar aplicativo {exeName} (código {rc}).");
 
+            var foundHandle = IntPtr.Zero;
+            var exeBuf2 = AllocUnicode2048(exeName);
+            try { findApp(session, exeBuf2, out foundHandle, appBuf); }
+            finally { Marshal.FreeHGlobal(exeBuf2); }
+
             profBuf = Marshal.AllocHGlobal(ProfileSize);
             ZeroMemory(profBuf, ProfileSize);
             Marshal.WriteInt32(profBuf, 0, (int)StructVersion(ProfileSize, 1));
-            var profileName = getProfileInfo(session, profileHandle, profBuf) == NvApiOk
+            var profileName = getProfileInfo(session, foundHandle, profBuf) == NvApiOk
                 ? ReadUnicode(profBuf, 4)
                 : "(perfil NVIDIA)";
 
             setBuf = Marshal.AllocHGlobal(SettingSize);
             ZeroMemory(setBuf, SettingSize);
             Marshal.WriteInt32(setBuf, 0, (int)StructVersion(SettingSize, 1));
-            rc = getSetting(session, profileHandle, ShaderHeapSettingId, setBuf);
+            rc = getSetting(session, foundHandle, ShaderHeapSettingId, setBuf);
             if (rc == NvApiSettingNotFound)
                 return new NvProfileStatus(true, true, profileName, null, $"Perfil \"{profileName}\" existe para {exeName}, mas Shader Heap (0x001ABC0F) está no padrão do driver.");
             if (rc != NvApiOk)
@@ -267,10 +293,16 @@ public static class NvProfileService
             Marshal.WriteInt32(appBuf, 0, (int)StructVersion(ApplicationSize, 1));
 
             IntPtr profileHandle;
-            rc = findApp(session, exeName, out profileHandle, appBuf);
+            var exeBuf = AllocUnicode2048(exeName);
+            try { rc = findApp(session, exeBuf, out profileHandle, appBuf); }
+            finally { Marshal.FreeHGlobal(exeBuf); }
             if (rc == NvApiExecutableNotFound)
             {
-                if (findProfile(session, DefaultProfileName, out profileHandle) != NvApiOk)
+                int findProfRc;
+                var profNameBuf = AllocUnicode2048(DefaultProfileName);
+                try { findProfRc = findProfile(session, profNameBuf, out profileHandle); }
+                finally { Marshal.FreeHGlobal(profNameBuf); }
+                if (findProfRc != NvApiOk)
                 {
                     profBuf = Marshal.AllocHGlobal(ProfileSize);
                     ZeroMemory(profBuf, ProfileSize);
@@ -278,16 +310,16 @@ public static class NvProfileService
                     WriteUnicode(profBuf, 4, DefaultProfileName);
                     rc = createProfile(session, profBuf, out profileHandle);
                     if (rc != NvApiOk)
-                        return (false, $"Falha ao criar perfil NVIDIA (código {rc}). Pode exigir execução como Administrador.");
+                        return (false, FormatWriteError("NvAPI_DRS_CreateProfile", rc));
                 }
 
                 ZeroMemory(appBuf, ApplicationSize);
                 Marshal.WriteInt32(appBuf, 0, (int)StructVersion(ApplicationSize, 1));
                 WriteUnicode(appBuf, 8, exeName);
-                WriteUnicode(appBuf, 8 + UnicodeLen * 2, DefaultProfileName);
+                WriteUnicode(appBuf, 8 + UnicodeLen * 2, exeName);
                 rc = createApp(session, profileHandle, appBuf);
                 if (rc != NvApiOk)
-                    return (false, $"Falha ao associar {exeName} ao perfil NVIDIA (código {rc}).");
+                    return (false, FormatWriteError("NvAPI_DRS_CreateApplication", rc));
             }
             else if (rc != NvApiOk)
             {
@@ -303,11 +335,11 @@ public static class NvProfileService
 
             rc = setSetting(session, profileHandle, setBuf);
             if (rc != NvApiOk)
-                return (false, $"Falha ao gravar configuração 0x001ABC0F (código {rc}).");
+                return (false, FormatWriteError("NvAPI_DRS_SetSetting", rc));
 
             rc = saveSettings(session);
             if (rc != NvApiOk)
-                return (false, $"Falha ao salvar alterações no driver NVIDIA (código {rc}). Se necessário, execute o Hive Queen como Administrador apenas para gravar o perfil.");
+                return (false, FormatWriteError("NvAPI_DRS_SaveSettings", rc));
 
             return (true, $"Perfil NVIDIA aplicado com sucesso: {exeName} → Shader Heap {megabytes} MB (0x001ABC0F = 0x{megabytes << 20:X8}).");
         }
@@ -352,7 +384,10 @@ public static class NvProfileService
             ZeroMemory(appBuf, ApplicationSize);
             Marshal.WriteInt32(appBuf, 0, (int)StructVersion(ApplicationSize, 1));
 
-            rc = findApp(session, exeName, out var profileHandle, appBuf);
+            var exeBuf = AllocUnicode2048(exeName);
+            IntPtr profileHandle;
+            try { rc = findApp(session, exeBuf, out profileHandle, appBuf); }
+            finally { Marshal.FreeHGlobal(exeBuf); }
             if (rc == NvApiExecutableNotFound)
                 return (true, $"Nenhum perfil customizado existe para {exeName} (já está no padrão do driver).");
             if (rc != NvApiOk)
@@ -360,11 +395,11 @@ public static class NvProfileService
 
             rc = deleteProfile(session, profileHandle);
             if (rc != NvApiOk)
-                return (false, $"Falha ao remover perfil NVIDIA (código {rc}).");
+                return (false, FormatWriteError("NvAPI_DRS_DeleteProfile", rc));
 
             rc = saveSettings(session);
             if (rc != NvApiOk)
-                return (false, $"Falha ao salvar remoção no driver NVIDIA (código {rc}).");
+                return (false, FormatWriteError("NvAPI_DRS_SaveSettings", rc));
 
             return (true, $"Perfil customizado para {exeName} removido com sucesso (driver voltou ao padrão).");
         }
@@ -381,6 +416,20 @@ public static class NvProfileService
             }
         }
     }
+
+    private static IntPtr AllocUnicode2048(string text)
+    {
+        var size = UnicodeLen * 2;
+        var ptr = Marshal.AllocHGlobal(size);
+        ZeroMemory(ptr, size);
+        WriteUnicode(ptr, 0, text);
+        return ptr;
+    }
+
+    private static string FormatWriteError(string call, int rc) =>
+        rc == -170 || rc == -1
+            ? $"Permissão negada ao gravar no driver NVIDIA ({call}, código {rc}).\nFeche o Hive Queen, abra o HiveQueen.exe uma vez como Administrador (botão direito → Executar como administrador) apenas para gravar o perfil 0x001ABC0F, e depois volte a abrir normalmente."
+            : $"Falha em {call} (código {rc}).";
 
     private static void ZeroMemory(IntPtr ptr, int length)
     {
