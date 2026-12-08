@@ -747,14 +747,14 @@
 
                     <Border Grid.Row="1" Height="1.5" Background="#F3C669" VerticalAlignment="Center" Opacity="0.65"/>
 
-                    <!-- Friendly-Use Honeycomb Navigation -->
+                    <!-- Clean Modern Honeycomb Navigation (100% Vector SVG Icons, Zero Emojis) -->
                     <StackPanel Grid.Row="2">
                         <RadioButton x:Name="HomeNavButton" GroupName="Nav"
                                      Style="{StaticResource NavRadioStyle}"
                                      IsChecked="True"
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="⬡" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="#D97706" FontWeight="Bold"/>
+                                <Path Data="M12,2 L21,7 L21,17 L12,22 L3,17 L3,7 Z" Width="16" Height="16" Stretch="Uniform" Stroke="#D97706" StrokeThickness="2" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Colmeia (Início)" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
@@ -763,7 +763,7 @@
                                      Style="{StaticResource NavRadioStyle}"
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🐝" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <Path Data="M13,2 L3,14 L12,14 L11,22 L21,10 L12,10 Z" Width="16" Height="16" Stretch="Uniform" Stroke="#B45309" StrokeThickness="2" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Darner — Hive Queen" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
@@ -772,8 +772,8 @@
                                      Style="{StaticResource NavRadioStyle}"
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="👑" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="CNF — Hive Queen" VerticalAlignment="Center"/>
+                                <Path Data="M3,18 L5,9 L12,13 L19,9 L21,18 Z M4,21 L20,21" Width="16" Height="16" Stretch="Uniform" Stroke="#D97706" StrokeThickness="2" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="CNF-Larp — Hive Queen" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 
@@ -781,8 +781,8 @@
                                      Style="{StaticResource NavRadioStyle}"
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🚀" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Outros Runners" VerticalAlignment="Center"/>
+                                <Path Data="M12,2 L2,7 L12,12 L22,7 Z M2,17 L12,22 L22,17 M2,12 L12,17 L22,12" Width="16" Height="16" Stretch="Uniform" Stroke="#6E4B2A" StrokeThickness="1.9" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Builds Customizadas" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 
@@ -791,20 +791,20 @@
 
                         <RadioButton x:Name="SaveNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="💾" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <Path Data="M19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H16 L21,8 V19 A2,2 0 0 1 19,21 Z M17,21 V13 H7 V21 M7,3 V8 H15" Width="15" Height="15" Stretch="Uniform" Stroke="#6E4B2A" StrokeThickness="1.9" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Saves" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="ModsNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🧩" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <Path Data="M21,16 V8 A2,2 0 0 0 20,6.27 L13,2.27 A2,2 0 0 0 11,2.27 L4,6.27 A2,2 0 0 0 3,8 V16 A2,2 0 0 0 4,17.73 L11,21.73 A2,2 0 0 0 13,21.73 L20,17.73 A2,2 0 0 0 21,16 Z" Width="15" Height="15" Stretch="Uniform" Stroke="#6E4B2A" StrokeThickness="1.9" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Mods" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                         <RadioButton x:Name="InspectorNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="🛡" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="#B45309"/>
-                                <TextBlock Text="Inspeção &amp; Mudanças" VerticalAlignment="Center"/>
+                                <Path Data="M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z M9,12 L11,14 L15,10" Width="16" Height="16" Stretch="Uniform" Stroke="#B45309" StrokeThickness="2" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Segurança &amp; Inspeção" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
                     </StackPanel>
@@ -816,7 +816,7 @@
                                      Style="{StaticResource NavRadioStyle}"
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="⚙" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <Path Data="M12,15 A3,3 0 1 0 12,9 A3,3 0 1 0 12,15 Z M19.4,15 A1.65,1.65 0 0 0 19.73,16.82 L19.79,16.88 A2,2 0 1 1 16.96,19.71 L16.9,19.65 A1.65,1.65 0 0 0 15.08,19.32" Width="15" Height="15" Stretch="Uniform" Stroke="#6E4B2A" StrokeThickness="1.9" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Configurações" VerticalAlignment="Center"/>
                                 <Ellipse x:Name="SettingsUpdateDot" Width="9" Height="9" Fill="#D97706"
                                          Margin="8,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
@@ -1914,15 +1914,42 @@
                             </Border>
                           </Popup>
                           <StackPanel>
-                          <TextBlock Text="1. Compilar Localmente &amp; Integridade SHA-256" FontSize="14.5" FontWeight="Bold" Foreground="#2F1D0E"/>
-                          <TextBlock x:Name="CnfStatusText" Text="" FontSize="12" Foreground="#6E4B2A" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                          <TextBlock Text="1. Origem do Código (Pasta Local ou Link Git) &amp; Compilação" FontSize="14.5" FontWeight="Bold" Foreground="#2F1D0E"/>
+                          <TextBlock Text="Informe uma pasta local (C:\...) ou um link Git (https://... / http://...). O código é auditado (0 brechas) antes de compilar."
+                                     FontSize="11.5" Foreground="#6E4B2A" TextWrapping="Wrap" Margin="0,3,36,8"/>
+                          <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*"/>
+                              <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="CnfSourceHybridBox" Grid.Column="0" Style="{StaticResource ModernTextBox}" FontFamily="Consolas" FontSize="12"
+                                     ToolTip="Caminho local do repositório (C:\...) OU link Git (https://github.com/...)" LostFocus="CnfSourceHybridBox_LostFocus"/>
+                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Selecionar Pasta" Margin="8,0,0,0" Click="CnfSelectRepo_Click"/>
+                          </Grid>
+                          <TextBlock x:Name="CnfStatusText" Text="" FontSize="12" Foreground="#6E4B2A" TextWrapping="Wrap" Margin="0,2,0,10"/>
                           <WrapPanel>
-                            <Button x:Name="CnfBuildLocalButton" Style="{StaticResource HoneyPrimaryButton}" Content="⚙  Compilar Localmente &amp; Registrar SHA-256" Margin="0,0,10,6" Click="CnfBuildLocal_Click"/>
-                            <Button x:Name="CnfPinHashButton" Style="{StaticResource SecondaryButton}" Content="🛡  Registrar SHA-256 Atual" Margin="0,0,10,6" Click="CnfPinHash_Click"/>
-                            <Button Style="{StaticResource SecondaryButton}" Content="📂  Abrir Pasta do .exe (CNF-Larp)" Margin="0,0,10,6" Click="CnfOpenOutputFolder_Click"/>
+                            <Button x:Name="CnfGitSyncButton" Style="{StaticResource SecondaryButton}" Content="Atualizar do Git (Fetch)" Margin="0,0,10,6" Click="CnfGitSync_Click"/>
+                            <Button x:Name="CnfBuildLocalButton" Style="{StaticResource HoneyPrimaryButton}" Content="Auditar, Compilar &amp; Registrar SHA-256" Margin="0,0,10,6" Click="CnfBuildLocal_Click"/>
+                            <Button x:Name="CnfPinHashButton" Style="{StaticResource SecondaryButton}" Content="Registrar SHA-256 Atual" Margin="0,0,10,6" Click="CnfPinHash_Click"/>
+                            <Button Style="{StaticResource SecondaryButton}" Content="Pasta do Jogo" Margin="0,0,10,6" Click="CnfChangeGameFolder_Click"/>
+                            <Button Style="{StaticResource SecondaryButton}" Content="Abrir Pasta do Port" Margin="0,0,0,6" Click="CnfOpenOutputFolder_Click"/>
                           </WrapPanel>
                           </StackPanel>
                         </Grid>
+                      </Border>
+
+                      <Border Background="#FFFFFF" BorderBrush="#F3C669" BorderThickness="1.5" CornerRadius="16" Padding="20,16" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                        <StackPanel>
+                          <TextBlock Text="1b. Componentes Oficiais do Port (DLSS · DLSS-G · Streamline)" FontSize="14.5" FontWeight="Bold" Foreground="#2F1D0E"/>
+                          <TextBlock Text="Instalação manual e transparente na pasta isolada deste port. Todas as DLLs passam por verificação obrigatória de assinatura Authenticode (NVIDIA / Microsoft WHQL)."
+                                     FontSize="11.5" Foreground="#6E4B2A" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                          <TextBlock x:Name="CnfComponentsStatusText" Text="" FontSize="12" FontWeight="SemiBold" Foreground="#92400E" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                          <WrapPanel>
+                            <Button x:Name="CnfInstallDlssButton" Style="{StaticResource HoneyPrimaryButton}" Content="Instalar DLSS + Frame Gen (Oficial)" Margin="0,0,10,6" Click="CnfInstallDlss_Click"/>
+                            <Button x:Name="CnfInstallStreamlineButton" Style="{StaticResource SecondaryButton}" Content="Instalar Streamline SDK (Oficial)" Margin="0,0,10,6" Click="CnfInstallStreamline_Click"/>
+                            <Button Style="{StaticResource SecondaryButton}" Content="Reverificar Status" Margin="0,0,0,6" Click="CnfRefreshComponents_Click"/>
+                          </WrapPanel>
+                        </StackPanel>
                       </Border>
 
                       <Border Background="#FFFFFF" BorderBrush="#F3C669" BorderThickness="1.5" CornerRadius="16" Padding="20,16" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
@@ -1957,7 +1984,7 @@
                                 <TextBlock x:Name="CnfNvProfileStatusText" Text="Clique em Atualizar Status para ler o perfil atual no driver NVIDIA."
                                            FontSize="12" FontWeight="SemiBold" Foreground="#92400E" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <WrapPanel>
-                                  <Button Style="{StaticResource SecondaryButton}" Content="🔍  Atualizar Status" Margin="0,0,8,6" Click="CnfNvRefresh_Click"/>
+                                  <Button Style="{StaticResource SecondaryButton}" Content="Atualizar Status" Margin="0,0,8,6" Click="CnfNvRefresh_Click"/>
                                   <Button Style="{StaticResource HoneyPrimaryButton}" Content="Aplicar 1024 MB" Margin="0,0,8,6" Click="CnfNvApply1024_Click"/>
                                   <Button Style="{StaticResource HoneyPrimaryButton}" Content="Aplicar 2048 MB (Recomendado)" Margin="0,0,8,6" Click="CnfNvApply2048_Click"/>
                                   <Button Style="{StaticResource SecondaryButton}" Content="Remover Perfil" Margin="0,0,0,6" Click="CnfNvRemove_Click"/>
@@ -1977,7 +2004,7 @@
                                 <TextBlock x:Name="CnfMfgPathText" Text="DLL selecionada: (nenhuma)" FontFamily="Consolas" FontSize="11.5" Foreground="#5C3D22" TextWrapping="Wrap" Margin="0,0,0,2"/>
                                 <TextBlock x:Name="CnfMfgShaText" Text="SHA-256 fixado:  (nenhum)" FontFamily="Consolas" FontSize="11.5" Foreground="#5C3D22" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                 <WrapPanel>
-                                  <Button Style="{StaticResource HoneyPrimaryButton}" Content="📂  Selecionar DLL MFG &amp; Fixar SHA-256" Margin="0,0,8,6" Click="CnfMfgBrowse_Click"/>
+                                  <Button Style="{StaticResource HoneyPrimaryButton}" Content="Selecionar DLL MFG &amp; Fixar SHA-256" Margin="0,0,8,6" Click="CnfMfgBrowse_Click"/>
                                   <Button Style="{StaticResource SecondaryButton}" Content="Limpar / Desativar" Margin="0,0,0,6" Click="CnfMfgClear_Click"/>
                                 </WrapPanel>
                               </StackPanel>

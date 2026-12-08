@@ -104,28 +104,30 @@ public partial class MainWindow
     private async Task BuildLocalCnfAsync()
     {
         if (_cnfBusy || _cnfRunning) return;
-        var forkDir = Paths.ResolveOriginPath("HiveQueen-CNF-Fork");
-        var repoDir = !string.IsNullOrWhiteSpace(_config.CnfSourceDir) &&
-                      Directory.Exists(_config.CnfSourceDir) &&
-                      File.Exists(Path.Combine(_config.CnfSourceDir, "Cargo.toml"))
-            ? _config.CnfSourceDir
-            : Directory.Exists(forkDir) && File.Exists(Path.Combine(forkDir, "Cargo.toml"))
-                ? forkDir
-                : Paths.ResolveOriginPath("CNF-Larp");
-        if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
-        {
-            LocBox.Show($"Repositório local não encontrado:\n{repoDir}", "CNF — Compilar Localmente", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
+        var rawInput = (CnfSourceHybridBox?.Text ?? _config.CnfSourceDir).Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(rawInput))
+            rawInput = Paths.ResolveOriginPath("HiveQueen-CNF-Fork");
 
         _cnfBusy = true;
-        _cnfNote = $"Auditando segurança de {repoDir} antes de compilar...";
+        _cnfNote = GitSourceService.IsGitUrl(rawInput)
+            ? $"Clonando/atualizando repositório Git ({rawInput})..."
+            : $"Verificando origem local ({rawInput})...";
         UpdateCnfState();
-        CnfLog("=== Auditoria & Compilar Localmente ===");
-        CnfLog($"[FONTE]   {repoDir}");
-        CnfLog($"[SAÍDA]   {CnfFolderPath}");
+        CnfLog("=== Auditoria & Compilação (Origem Híbrida: Pasta Local ou Git) ===");
         try
         {
+            var repoDir = await GitSourceService.ResolveOrSyncAsync(rawInput, "cnf-larp", fetchUpdates: false, CnfLog);
+            if (string.IsNullOrWhiteSpace(repoDir) || !Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
+            {
+                _cnfNote = "Repositório/Cargo.toml não encontrado na origem informada.";
+                LocBox.Show($"Repositório válido (com Cargo.toml) não encontrado:\n{rawInput}", "CNF — Compilar", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            _cnfNote = $"Auditando segurança de {repoDir} antes de compilar...";
+            UpdateCnfState();
+            CnfLog($"[FONTE]   {repoDir}");
+            CnfLog($"[SAÍDA]   {CnfFolderPath}");
             var (proceed, breachCount) = await SecurityService.RunPreBuildBreachGateAsync(this, repoDir, CnfLog, showGreenDialog: true);
             if (!proceed)
             {

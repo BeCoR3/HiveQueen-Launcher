@@ -66,11 +66,113 @@ public partial class MainWindow
         }
 
         if (CnfBuildLocalButton != null) CnfBuildLocalButton.IsEnabled = !_cnfBusy && !_cnfRunning;
+        if (CnfGitSyncButton != null) CnfGitSyncButton.IsEnabled = !_cnfBusy && !_cnfRunning;
+        if (CnfInstallDlssButton != null) CnfInstallDlssButton.IsEnabled = !_cnfBusy && !_cnfRunning;
+        if (CnfInstallStreamlineButton != null) CnfInstallStreamlineButton.IsEnabled = !_cnfBusy && !_cnfRunning;
         if (CnfPinHashButton != null) CnfPinHashButton.IsEnabled = installed && !_cnfBusy && !_cnfRunning;
         CnfPlaySButton.IsEnabled = installed && !_cnfBusy && !_cnfRunning;
         CnfPlayXButton.IsEnabled = installed && !_cnfBusy && !_cnfRunning;
         CnfStopButton.IsEnabled = _cnfRunning;
+        if (CnfSourceHybridBox != null && !CnfSourceHybridBox.IsKeyboardFocusWithin)
+            CnfSourceHybridBox.Text = _config.CnfSourceDir;
+        UpdateCnfComponentsStatus();
         UpdateCnfOptInState();
+    }
+
+    private void UpdateCnfComponentsStatus()
+    {
+        if (CnfComponentsStatusText == null) return;
+        var st = OfficialComponentsService.InspectPort(CnfFolderPath);
+        CnfComponentsStatusText.Text = st.Summary;
+    }
+
+    private void CnfSourceHybridBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (CnfSourceHybridBox == null) return;
+        var val = CnfSourceHybridBox.Text.Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(val) || string.Equals(val, _config.CnfSourceDir, StringComparison.Ordinal))
+            return;
+        _config.CnfSourceDir = val;
+        _configService.Save(_config);
+        CnfLog(GitSourceService.IsGitUrl(val)
+            ? $"[ORIGEM GIT] Configurado repositório remoto: {val}"
+            : $"[ORIGEM LOCAL] Configurada pasta fonte: {val}");
+        UpdateCnfState();
+    }
+
+    private async void CnfGitSync_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cnfBusy || _cnfRunning) return;
+        var input = (CnfSourceHybridBox?.Text ?? _config.CnfSourceDir).Trim();
+        _config.CnfSourceDir = input;
+        _configService.Save(_config);
+        _cnfBusy = true;
+        _cnfNote = "Sincronizando origem Git...";
+        UpdateCnfState();
+        try
+        {
+            var resolved = await GitSourceService.ResolveOrSyncAsync(input, "cnf-larp", fetchUpdates: true, CnfLog);
+            _cnfNote = resolved != null
+                ? $"Origem pronta: {resolved}"
+                : "Falha ao sincronizar origem Git (verifique o log abaixo).";
+        }
+        finally
+        {
+            _cnfBusy = false;
+            UpdateCnfState();
+        }
+    }
+
+    private async void CnfInstallDlss_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cnfBusy || _cnfRunning) return;
+        _cnfBusy = true;
+        _cnfNote = "Instalando NVIDIA DLSS + DLSS-G oficiais (Authenticode)...";
+        UpdateCnfState();
+        try
+        {
+            var ok = await OfficialComponentsService.InstallDlssAsync(this, CnfFolderPath, CnfLog);
+            _cnfNote = ok ? "DLSS + DLSS-G oficiais instalados e validados." : "Instalação DLSS cancelada ou bloqueada.";
+        }
+        catch (Exception ex)
+        {
+            CnfLog("[ERRO][DLSS] " + ex.Message);
+            _cnfNote = "Erro ao instalar DLSS: " + ex.Message;
+        }
+        finally
+        {
+            _cnfBusy = false;
+            UpdateCnfState();
+        }
+    }
+
+    private async void CnfInstallStreamline_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cnfBusy || _cnfRunning) return;
+        _cnfBusy = true;
+        _cnfNote = "Instalando NVIDIA Streamline SDK x64 oficial (Authenticode)...";
+        UpdateCnfState();
+        try
+        {
+            var ok = await OfficialComponentsService.InstallStreamlineAsync(this, CnfFolderPath, CnfLog);
+            _cnfNote = ok ? "Streamline SDK x64 oficial instalado e validado." : "Instalação Streamline cancelada ou bloqueada.";
+        }
+        catch (Exception ex)
+        {
+            CnfLog("[ERRO][STREAMLINE] " + ex.Message);
+            _cnfNote = "Erro ao instalar Streamline: " + ex.Message;
+        }
+        finally
+        {
+            _cnfBusy = false;
+            UpdateCnfState();
+        }
+    }
+
+    private void CnfRefreshComponents_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateCnfComponentsStatus();
+        CnfLog("[COMPONENTES] " + (CnfComponentsStatusText?.Text ?? ""));
     }
 
     private bool _cnfOptInUpdating;
