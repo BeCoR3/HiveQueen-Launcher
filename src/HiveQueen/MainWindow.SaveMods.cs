@@ -2,31 +2,19 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using HiveQueen.Services;
 
 namespace HiveQueen;
 
-// Save and Mods pages (Darner, and the Victory based runners): they only show a folder and open it. Nothing is changed.
+/// <summary>
+/// Shared Save Vault (SaveView) and Mods folder helpers.
+/// Integrates SharedSaveService (%LOCALAPPDATA%\HiveQueen\SharedSaves) with 1-click sync across all ports.
+/// </summary>
 public partial class MainWindow
 {
-    private const int MaxListedFiles = 500;
+    private bool _sharedSaveUiUpdating;
 
-    /// <summary>The runner's home folder: VICTORY_HOME if set, else %LOCALAPPDATA%\victory.</summary>
-    private static string VictoryHome()
-    {
-        var overrideHome = Environment.GetEnvironmentVariable("VICTORY_HOME");
-        if (!string.IsNullOrWhiteSpace(overrideHome)) return overrideHome;
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "darner");
-    }
-
-    /// <summary>The Victory based runners' home: %LOCALAPPDATA%\victory (their saves and mods live here).</summary>
-    private static string VictoryBasedHome() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "victory");
-
-    /// <summary>
-    /// The saves folder: data\&lt;TITLE_ID&gt;\saves inside the given data folder. The title ID differs per computer and there is
-    /// normally just one, so the launcher looks for it (the newest one that has a saves folder).
-    /// </summary>
     private static string? FindSavesFolderIn(string data)
     {
         try
@@ -41,171 +29,115 @@ public partial class MainWindow
         catch { return null; }
     }
 
-    private static string? FindSavesFolder()
-    {
-        var dataOverride = Environment.GetEnvironmentVariable("VICTORY_DATA_DIR");
-        return FindSavesFolderIn(string.IsNullOrWhiteSpace(dataOverride) ? Path.Combine(VictoryHome(), "data") : dataOverride);
-    }
-
-    private static string FileListText(string root, out int count, bool filesOnly, bool topLevelOnly = false)
-    {
-        var names = new List<string>();
-        count = 0;
-        try
-        {
-            foreach (var entry in Directory.EnumerateFileSystemEntries(root, "*", topLevelOnly ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories))
-            {
-                if (filesOnly && Directory.Exists(entry)) continue;
-                count++;
-                if (names.Count < MaxListedFiles)
-                    names.Add(Path.GetRelativePath(root, entry) + (Directory.Exists(entry) ? "\\" : ""));
-            }
-        }
-        catch { /* a folder that cannot be read is shown as empty */ }
-        names.Sort(StringComparer.OrdinalIgnoreCase);
-        if (count > names.Count) names.Add($"... and {count - names.Count} more");
-        return string.Join(Environment.NewLine, names);
-    }
-
     private static void OpenFolder(string path)
     {
         try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true }); }
         catch (Exception ex) { LocBox.Show("Could not open the folder: " + ex.Message, "Open folder", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
-    private string? _savesFolder;
-
-    private void RefreshSavePage()
+    private void RefreshSharedSaveView()
     {
-        if (SavePathBox == null) return;
-        _savesFolder = FindSavesFolder();
-        SaveOpenButton.IsEnabled = _savesFolder != null;
-        if (_savesFolder == null)
+        if (SharedVaultPathBox == null) return;
+        SharedSaveService.EnsureVaultExists();
+        var stats = SharedSaveService.GetVaultStats();
+        SharedVaultPathBox.Text = stats.VaultPath;
+
+        var sizeText = RunnerService.FormatBytes(stats.TotalBytes);
+        var updated = stats.LastWriteUtc.HasValue
+            ? stats.LastWriteUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+            : Localizer.T("Empty");
+        SharedVaultStatsText.Text = $"{stats.FileCount} arquivo(s) · {sizeText} · Última atualização: {updated}";
+
+        _sharedSaveUiUpdating = true;
+        try
         {
-            SavePathBox.Text = Path.Combine(VictoryHome(), "data", "<TITLE_ID>", "saves");
-            SaveInfoText.Text = "No save folder yet. Install the Darner runner and run the game once; the folder is created automatically.";
-            SaveInfoText.Visibility = Visibility.Visible;
-            return;
+            if (AutoSyncOnLaunchCheck != null)
+                AutoSyncOnLaunchCheck.IsChecked = _config.AutoSyncSavesOnLaunch;
+            if (SharedSaveModeBox != null)
+            {
+                var mode = (_config.SharedSaveMode ?? "auto-sync").Trim().ToLowerInvariant();
+                SharedSaveModeBox.SelectedIndex = mode == "junction" ? 1 : 0;
+            }
         }
-        SavePathBox.Text = _savesFolder;
-        SaveInfoText.Visibility = Visibility.Collapsed;
+        finally
+        {
+            _sharedSaveUiUpdating = false;
+        }
+
+        if (PortSaveStatusList != null)
+            PortSaveStatusList.ItemsSource = SharedSaveService.GetAllPortSaveStatuses(PortWatchService.GetPorts());
     }
 
-    private void SaveRefresh_Click(object sender, RoutedEventArgs e) => RefreshSavePage();
-
-    private void SaveOpen_Click(object sender, RoutedEventArgs e)
+    private void SharedSaveMode_Changed(object sender, RoutedEventArgs e)
     {
-        if (_savesFolder != null && Directory.Exists(_savesFolder)) OpenFolder(_savesFolder);
+        if (_sharedSaveUiUpdating || !IsLoaded) return;
+        _config.AutoSyncSavesOnLaunch = AutoSyncOnLaunchCheck?.IsChecked == true;
+        if (SharedSaveModeBox?.SelectedItem is ComboBoxItem { Tag: string tag })
+            _config.SharedSaveMode = tag;
+        _configService.Save(_config);
+        UpdateCnfState();
+        UpdatePortWatchControlsState();
     }
 
-    private string? _modsFolder;
+    private async void SharedSaveSyncNow_Click(object sender, RoutedEventArgs e)
+    {
+        if (SharedSaveSyncNowButton != null) SharedSaveSyncNowButton.IsEnabled = false;
+        if (SharedSaveResultText != null) SharedSaveResultText.Text = "Sincronizando saves de todos os ports com o Cofre...";
+        try
+        {
+            var preferJunction = string.Equals(_config.SharedSaveMode, "junction", StringComparison.OrdinalIgnoreCase);
+            var ports = PortWatchService.GetPorts();
+            var results = await Task.Run(() => SharedSaveService.SyncAllPorts(ports, preferJunction, CnfLog));
+            var toVault = results.Sum(r => r.CopiedToVault);
+            var toPort = results.Sum(r => r.CopiedToPort);
+            var backups = results.Sum(r => r.BackedUpFiles);
+            var okCount = results.Count(r => r.Success);
+
+            if (SharedSaveResultText != null)
+                SharedSaveResultText.Text = $"Sincronização concluída ({okCount}/{results.Count} ports): {toVault} -> Cofre, {toPort} -> Ports, {backups} backup(s).";
+
+            RefreshSharedSaveView();
+            UpdateHomeSecurityStatus();
+        }
+        finally
+        {
+            if (SharedSaveSyncNowButton != null) SharedSaveSyncNowButton.IsEnabled = true;
+        }
+    }
+
+    private async void PortSaveSyncOne_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: PortSaveStatus st }) return;
+        var preferJunction = SharedSaveService.GetEffectiveMode(st.PortSlug, _config) == SaveSyncMode.Junction;
+        var res = await Task.Run(() => SharedSaveService.SyncPortSaves(st.PortSlug, st.PortSaveDir, Paths.GetPortInstallDir(st.PortSlug), preferJunction, CnfLog));
+        if (SharedSaveResultText != null)
+            SharedSaveResultText.Text = $"[{st.PortName}] {res.Message}";
+        RefreshSharedSaveView();
+    }
+
+    private void PortSaveOpenOne_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: PortSaveStatus { PortSaveDir: string dir } } && Directory.Exists(dir))
+            OpenFolder(dir);
+    }
+
+    private void SharedSaveRefresh_Click(object sender, RoutedEventArgs e) => RefreshSharedSaveView();
+
+    private void SharedVaultOpen_Click(object sender, RoutedEventArgs e)
+    {
+        SharedSaveService.EnsureVaultExists();
+        OpenFolder(SharedSaveService.VaultDir);
+    }
+
+    private void SharedVaultOpenBackups_Click(object sender, RoutedEventArgs e)
+    {
+        SharedSaveService.EnsureVaultExists();
+        OpenFolder(SharedSaveService.BackupsDir);
+    }
 
     private void RefreshModsPage()
     {
-        if (ModsPathBox == null) return;
         RefreshLocalModsScanner();
-        _modsFolder = Path.Combine(VictoryHome(), "mods");
-        try { Directory.CreateDirectory(_modsFolder); }
-        catch (Exception)
-        {
-            ModsOpenButton.IsEnabled = false;
-            ModsPathBox.Text = _modsFolder;
-            return;
-        }
-        ModsOpenButton.IsEnabled = true;
-        ModsPathBox.Text = _modsFolder;
-    }
-
-    private void ModsRefresh_Click(object sender, RoutedEventArgs e) => RefreshModsPage();
-
-    private void ModsClear_Click(object sender, RoutedEventArgs e) =>
-        ClearModsFolder(_modsFolder, "Darner", () =>
-        {
-            _config.ViceXInstalled.Remove("Darner");
-            _config.WorldSmithInstalled.Remove("Darner");
-        });
-
-    private void ModsVicClear_Click(object sender, RoutedEventArgs e) =>
-        ClearModsFolder(_vicModsFolder, "VIctory Based Runners", () => _config.WorldSmithInstalled.Remove("VIctory"));
-
-    /// <summary>Deletes everything inside one runner's mods folder (the folder itself stays).</summary>
-    private void ClearModsFolder(string? folder, string runner, Action? alsoForget)
-    {
-        if (folder == null || !Directory.Exists(folder)) return;
-        if (LocBox.Show("Delete everything in the mods folder of " + runner + "?\n\n" + folder,
-                "Mods", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-            return;
-        var errors = new List<string>();
-        foreach (var entry in Directory.EnumerateFileSystemEntries(folder))
-        {
-            try
-            {
-                if (Directory.Exists(entry)) Directory.Delete(entry, true);
-                else File.Delete(entry);
-            }
-            catch (Exception ex) { errors.Add(Path.GetFileName(entry) + ": " + ex.Message); }
-        }
-        alsoForget?.Invoke();
-        _configService.Save(_config);
-        RefreshModsPage();
-        if (errors.Count > 0)
-            LocBox.Show("Some files could not be deleted:\n" + string.Join("\n", errors), "Mods", MessageBoxButton.OK, MessageBoxImage.Error);
-    }
-
-    private void ModsOpen_Click(object sender, RoutedEventArgs e)
-    {
-        if (_modsFolder != null && Directory.Exists(_modsFolder)) OpenFolder(_modsFolder);
-    }
-
-    // ---- Victory based runners: %LOCALAPPDATA%\victory\data\<TITLE_ID>\saves and %LOCALAPPDATA%\victory\mods ----
-
-    private string? _vicSavesFolder;
-
-    private void RefreshVictorySavePage()
-    {
-        if (SaveVicPathBox == null) return;
-        var data = Path.Combine(VictoryBasedHome(), "data");
-        _vicSavesFolder = FindSavesFolderIn(data);
-        SaveVicOpenButton.IsEnabled = _vicSavesFolder != null;
-        if (_vicSavesFolder == null)
-        {
-            SaveVicPathBox.Text = Path.Combine(data, "<TITLE_ID>", "saves");
-            SaveVicInfoText.Text = "No save folder yet. Run a Victory-based runner once; the folder is created automatically.";
-            SaveVicInfoText.Visibility = Visibility.Visible;
-            return;
-        }
-        SaveVicPathBox.Text = _vicSavesFolder;
-        SaveVicInfoText.Visibility = Visibility.Collapsed;
-    }
-
-    private void SaveVicRefresh_Click(object sender, RoutedEventArgs e) => RefreshVictorySavePage();
-
-    private void SaveVicOpen_Click(object sender, RoutedEventArgs e)
-    {
-        if (_vicSavesFolder != null && Directory.Exists(_vicSavesFolder)) OpenFolder(_vicSavesFolder);
-    }
-
-    private string? _vicModsFolder;
-
-    private void RefreshVictoryModsPage()
-    {
-        if (ModsVicPathBox == null) return;
-        _vicModsFolder = Path.Combine(VictoryBasedHome(), "mods");
-        try { Directory.CreateDirectory(_vicModsFolder); }
-        catch (Exception)
-        {
-            ModsVicOpenButton.IsEnabled = false;
-            ModsVicPathBox.Text = _vicModsFolder;
-            return;
-        }
-        ModsVicOpenButton.IsEnabled = true;
-        ModsVicPathBox.Text = _vicModsFolder;
-    }
-
-    private void ModsVicRefresh_Click(object sender, RoutedEventArgs e) => RefreshVictoryModsPage();
-
-    private void ModsVicOpen_Click(object sender, RoutedEventArgs e)
-    {
-        if (_vicModsFolder != null && Directory.Exists(_vicModsFolder)) OpenFolder(_vicModsFolder);
+        RefreshCnfPaths();
     }
 }

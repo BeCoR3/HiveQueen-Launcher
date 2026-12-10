@@ -29,8 +29,6 @@ public partial class MainWindow
         foreach (var path in new[]
         {
             Paths.ResolveOriginPath("HiveQueen-CNF-Fork"),
-            Paths.ResolveOriginPath("Darner-HiveQueen"),
-            Paths.ResolveOriginPath("CNF-Larp"),
             Paths.ResolveOriginPath("HiveQueen-Launcher")
         })
         {
@@ -154,7 +152,7 @@ public partial class MainWindow
 
         try
         {
-            var report = await SecurityService.RunSecurityAuditAsync(repo, NvidiaExe, _config.GameFolder);
+            var report = await SecurityService.RunSecurityAuditAsync(repo, CnfExePath, _config.GameFolder);
             var sb = new StringBuilder();
             sb.AppendLine("================================================================================");
             sb.AppendLine($"HIVE QUEEN SECURITY & INTEGRITY AUDIT — {report.Timestamp:yyyy-MM-dd HH:mm:ss zzz}");

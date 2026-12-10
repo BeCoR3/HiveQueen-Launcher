@@ -7,12 +7,72 @@ namespace HiveQueen.Services;
 
 public static class Paths
 {
-    public static readonly string Root = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HiveQueen");
+    public static readonly string LocalAppData =
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    public static readonly string Root = Path.Combine(LocalAppData, "HiveQueen");
 
     public static string ConfigFile => Path.Combine(Root, "config.json");
 
     public const string OriginRoot = @"C:\GTA 6 ORIGIN";
+
+    /// <summary>Default official Git URL for HiveQueen-Larp (BeCoR3 hardened fork).</summary>
+    public const string DefaultHiveQueenLarpGitUrl = "https://github.com/BeCoR3/HiveQueen-Larp.git";
+
+    /// <summary>Slug identifier for the featured HiveQueen-Larp port.</summary>
+    public const string HiveQueenLarpSlug = "hivequeen-larp";
+
+    /// <summary>
+    /// Isolated install/runtime directory for HiveQueen-Larp (%LOCALAPPDATA%\HiveQueen-Larp).
+    /// Strictly separate from upstream larpcity/larp (%LOCALAPPDATA%\HiveQueen\Ports\larp-original).
+    /// </summary>
+    public static readonly string HiveQueenLarpDir = Path.Combine(LocalAppData, "HiveQueen-Larp");
+
+    /// <summary>Full path to the compiled HiveQueen-Larp executable.</summary>
+    public static string HiveQueenLarpExe => Path.Combine(HiveQueenLarpDir, "larp.exe");
+
+    /// <summary>Root directory for all isolated PortWatch port installations (%LOCALAPPDATA%\HiveQueen\Ports).</summary>
+    public static string PortsRootDir => Path.Combine(Root, "Ports");
+
+    /// <summary>Root directory for all isolated PortWatch Git source clones (%LOCALAPPDATA%\HiveQueen\Sources).</summary>
+    public static string SourcesRootDir => Path.Combine(Root, "Sources");
+
+    /// <summary>Central Shared Save Vault (%LOCALAPPDATA%\HiveQueen\SharedSaves).</summary>
+    public static string SharedSavesDir => Path.Combine(Root, "SharedSaves");
+
+    /// <summary>Timestamped safety backups created before overwriting save files (%LOCALAPPDATA%\HiveQueen\SharedSavesBackups).</summary>
+    public static string SharedSavesBackupsDir => Path.Combine(Root, "SharedSavesBackups");
+
+    /// <summary>Sanitizes a port slug for safe filesystem directory names.</summary>
+    public static string SanitizeSlug(string? slug)
+    {
+        if (string.IsNullOrWhiteSpace(slug)) return "custom";
+        var cleaned = new string(slug.Trim().ToLowerInvariant()
+            .Select(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_' ? ch : '-')
+            .ToArray())
+            .Trim('-');
+        return string.IsNullOrWhiteSpace(cleaned) ? "custom" : cleaned;
+    }
+
+    /// <summary>
+    /// Returns the strictly isolated install directory for any port:
+    /// - "hivequeen-larp" -> %LOCALAPPDATA%\HiveQueen-Larp
+    /// - Any other PortWatch port -> %LOCALAPPDATA%\HiveQueen\Ports\&lt;slug&gt;
+    /// </summary>
+    public static string GetPortInstallDir(string slug)
+    {
+        var safe = SanitizeSlug(slug);
+        if (string.Equals(safe, HiveQueenLarpSlug, StringComparison.OrdinalIgnoreCase))
+            return HiveQueenLarpDir;
+        return Path.Combine(PortsRootDir, safe);
+    }
+
+    /// <summary>
+    /// Returns the strictly isolated Git clone directory for any port:
+    /// %LOCALAPPDATA%\HiveQueen\Sources\&lt;slug&gt;
+    /// </summary>
+    public static string GetPortSourceDir(string slug) =>
+        Path.Combine(SourcesRootDir, SanitizeSlug(slug));
 
     /// <summary>
     /// Prefers C:\GTA 6 ORIGIN\&lt;folderName&gt;, gracefully falling back to C:\&lt;folderName&gt;
@@ -71,14 +131,43 @@ public sealed class ConfigService
         // Security policy: AutoUpdate is permanently locked OFF.
         config.AutoUpdate = false;
 
+        // Enforce EN / PT-BR only localization.
+        config.Language = Localizer.NormalizeLanguage(config.Language);
+
+        // Ensure dictionaries are initialized with case-insensitive keys.
+        config.PortSourceOverrides = new Dictionary<string, string>(
+            config.PortSourceOverrides ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
+        config.PortInstalledRevisions = new Dictionary<string, string>(
+            config.PortInstalledRevisions ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
+        config.PortInstalledTags = new Dictionary<string, string>(
+            config.PortInstalledTags ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
+        config.PortSaveModes = new Dictionary<string, string>(
+            config.PortSaveModes ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase);
+
+        if (string.IsNullOrWhiteSpace(config.SharedSaveMode))
+            config.SharedSaveMode = "auto-sync";
+
         config.DarnerSourceDir = Paths.MigrateLegacyRootPath(config.DarnerSourceDir, "Darner-HiveQueen");
-        config.CnfSourceDir = Paths.MigrateLegacyRootPath(config.CnfSourceDir, "CNF-Larp");
+
+        // Resolve HiveQueen-Larp default source: local HiveQueen-CNF-Fork if present, else official BeCoR3 Git URL.
         var hardenedForkDir = Paths.ResolveOriginPath("HiveQueen-CNF-Fork");
-        if ((string.IsNullOrWhiteSpace(config.CnfSourceDir) || !Directory.Exists(config.CnfSourceDir)) &&
-            Directory.Exists(hardenedForkDir))
+        if (string.IsNullOrWhiteSpace(config.CnfSourceDir))
         {
-            config.CnfSourceDir = hardenedForkDir;
+            config.CnfSourceDir = Directory.Exists(hardenedForkDir)
+                ? hardenedForkDir
+                : Paths.DefaultHiveQueenLarpGitUrl;
         }
+        else if (!GitSourceService.IsGitUrl(config.CnfSourceDir))
+        {
+            config.CnfSourceDir = Paths.MigrateLegacyRootPath(config.CnfSourceDir, "HiveQueen-CNF-Fork");
+            if (!Directory.Exists(config.CnfSourceDir))
+            {
+                config.CnfSourceDir = Directory.Exists(hardenedForkDir)
+                    ? hardenedForkDir
+                    : Paths.DefaultHiveQueenLarpGitUrl;
+            }
+        }
+
         config.NvidiaFolder = Paths.MigrateLegacyRootPath(config.NvidiaFolder, "GTA6.Xbox.v1.0.2.1-CYBERLEEK");
         config.GameFolder = Paths.MigrateLegacyRootPath(config.GameFolder, "GTA6.Xbox.v1.0.2.1-CYBERLEEK");
 
@@ -100,6 +189,7 @@ public sealed class ConfigService
     public void Save(AppConfig config)
     {
         config.AutoUpdate = false;
+        config.Language = Localizer.NormalizeLanguage(config.Language);
         Directory.CreateDirectory(Paths.Root);
         File.WriteAllText(Paths.ConfigFile, JsonSerializer.Serialize(config, Options));
     }

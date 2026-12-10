@@ -13,29 +13,34 @@ using System.Windows.Threading;
 namespace HiveQueen.Services;
 
 /// <summary>
-/// Launcher language. The interface text is written in English in XAML and in code; this class
-/// swaps it for the translation on screen: <see cref="T"/> translates one string, and <see cref="ApplyAll"/> walks every open
-/// window and translates the text it finds (it keeps the English original, so switching back restores it). While a translation is
-/// on, a timer repeats the walk so text that code sets later is translated too. Logs and release notes stay in English.
+/// Strict EN + PT-BR launcher localizer. The interface text is written in English in XAML and in code;
+/// <see cref="T"/> translates one string, and <see cref="ApplyAll"/> walks every open window and translates
+/// visible text (remembering the English original so switching back restores it cleanly).
 /// </summary>
 public static partial class Localizer
 {
     public const string English = "en";
-    public const string Russian = "ru";
-    public const string Spanish = "es";
-    public const string Italian = "it";
-    public const string French = "fr";
-    public const string Turkish = "tr";
-    public const string Polish = "pl";
     public const string Portuguese = "pt";
-    public const string Persian = "fa";
-    public const string SimplifiedChinese = "zh-Hans";
-    public const string SimplifiedChineseRegion = "zh-CN";
 
-    /// <summary>True while a language other than English is on.</summary>
+    public static readonly IReadOnlyList<(string Code, string DisplayName)> SupportedLanguages =
+    [
+        (English, "English"),
+        (Portuguese, "Português (BR)")
+    ];
+
+    /// <summary>Normalizes any stored language code strictly to "en" or "pt".</summary>
+    public static string NormalizeLanguage(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language)) return English;
+        var norm = language.Trim().ToLowerInvariant();
+        return norm is "pt" or "pt-br" or "pt_br" or "portuguese" ? Portuguese : English;
+    }
+
+    /// <summary>True while Portuguese (BR) translation is active.</summary>
     public static bool Translating => Language != English;
 
-    public static bool RightToLeft => Language == Persian;
+    /// <summary>Always false (only LTR languages EN and PT-BR are supported).</summary>
+    public static bool RightToLeft => false;
 
     public static string Language { get; private set; } = English;
 
@@ -47,7 +52,6 @@ public static partial class Localizer
     private static readonly Regex Placeholder = new(@"\{(n?)(\d)\}", RegexOptions.CultureInvariant);
     private static string _loadedFor = "";
 
-    // The translation table of the selected language, read again when the language changes.
     private static void Load()
     {
         if (_loadedFor == Language) return;
@@ -55,11 +59,7 @@ public static partial class Localizer
         Exact.Clear();
         Patterns.Clear();
         Cache.Clear();
-        var data = Language switch
-        {
-            Portuguese => PtData,
-            _ => ""
-        };
+        var data = Language == Portuguese ? PtData : "";
         foreach (var raw in data.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
@@ -68,10 +68,8 @@ public static partial class Localizer
             if (at < 0) continue;
             Add(line[..at], line[(at + 5)..]);
         }
-        // A shorter pattern such as "Installed: {0}" must not swallow a longer
-        // message that also includes an update, a version, or a warning.
-        if (Language == Persian)
-            Patterns.Sort((left, right) => right.Specificity.CompareTo(left.Specificity));
+        // Longer/more specific patterns always match before shorter generic ones.
+        Patterns.Sort((left, right) => right.Specificity.CompareTo(left.Specificity));
     }
 
     private static void Add(string english, string translation)
@@ -107,7 +105,6 @@ public static partial class Localizer
     {
         if (Exact.TryGetValue(s, out var exact)) return MatchCase(s, exact);
 
-        // The same text with spaces around it.
         var trimmed = s.Trim();
         if (trimmed.Length > 0 && trimmed.Length != s.Length)
         {
@@ -127,14 +124,10 @@ public static partial class Localizer
             {
                 var g = m.Groups["g" + p.Groups[2].Value];
                 if (!g.Success) return p.Value;
-                var value = Translate(g.Value);
-                // Keep paths, version numbers and other inserted values in their own
-                // bidirectional context when they appear in Persian sentences.
-                return RightToLeft ? "\u2068" + value + "\u2069" : value;
+                return Translate(g.Value);
             });
         }
 
-        // A text of several lines: each line on its own.
         if (s.Contains('\n'))
         {
             var lines = s.Split('\n');
@@ -155,7 +148,6 @@ public static partial class Localizer
         return s;
     }
 
-    // Text that was all capitals in English (a label shown in capitals) stays in capitals.
     private static string MatchCase(string source, string translation)
     {
         var hasLetter = false;
@@ -175,22 +167,10 @@ public static partial class Localizer
     private static readonly ConditionalWeakTable<object, Entry> Entries = new();
     private static DispatcherTimer? _timer;
 
-    /// <summary>Sets the language and updates every open window. Translations use a timer for text set later.</summary>
+    /// <summary>Sets the language ("en" or "pt") and updates every open window.</summary>
     public static void SetLanguage(string language)
     {
-        Language = language switch
-        {
-            Russian => Russian,
-            Spanish => Spanish,
-            Italian => Italian,
-            French => French,
-            Turkish => Turkish,
-            Polish => Polish,
-            Portuguese => Portuguese,
-            Persian => Persian,
-            SimplifiedChinese or SimplifiedChineseRegion => SimplifiedChinese,
-            _ => English
-        };
+        Language = NormalizeLanguage(language);
         Cache.Clear();
         ApplyAll();
         if (Translating)
@@ -220,12 +200,8 @@ public static partial class Localizer
     {
         if (root is Window window)
         {
-            var direction = RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-            if (window.FlowDirection != direction) window.SetCurrentValue(FrameworkElement.FlowDirectionProperty, direction);
-            if (RightToLeft)
-                window.SetCurrentValue(FrameworkElement.LanguageProperty, System.Windows.Markup.XmlLanguage.GetLanguage("fa-IR"));
-            else if (window.Language.IetfLanguageTag == "fa-IR")
-                window.ClearValue(FrameworkElement.LanguageProperty);
+            if (window.FlowDirection != FlowDirection.LeftToRight)
+                window.SetCurrentValue(FrameworkElement.FlowDirectionProperty, FlowDirection.LeftToRight);
         }
         try { Walk(root, new HashSet<DependencyObject>()); }
         catch { /* the interface must never break over a translation */ }
@@ -234,13 +210,9 @@ public static partial class Localizer
     private static void Walk(DependencyObject d, HashSet<DependencyObject> seen)
     {
         if (!seen.Add(d)) return;
-        // These are third-party output and the original release notes, not launcher UI.
         if (d is HiveQueen.Controls.AnsiLogBox || d is FrameworkElement { Name: "ReleaseNotesPanel" }) return;
-        // One control that can't be translated must not stop the walk: the controls after it would keep the old language.
         try { Handle(d); }
         catch { /* the interface must never break over a translation */ }
-        // The children are copied first: setting a Run's text changes the inline collection being enumerated, which
-        // threw and ended the walk there. Switching back to English runs one pass only, so later pages kept the old language.
         foreach (var child in LogicalTreeHelper.GetChildren(d).Cast<object>().ToArray())
             if (child is DependencyObject c) Walk(c, seen);
         if (d is Visual or System.Windows.Media.Media3D.Visual3D)
@@ -252,7 +224,6 @@ public static partial class Localizer
 
     private static void Handle(DependencyObject d)
     {
-        // Text set by code or binding is set with SetCurrentValue, so a binding stays in place.
         if (d is TextBlock tb && tb.ReadLocalValue(TextBlock.TextProperty) != DependencyProperty.UnsetValue)
         {
             var t = Next(tb, 0, tb.Text);
@@ -264,8 +235,6 @@ public static partial class Localizer
             if (t != null) run.SetCurrentValue(Run.TextProperty, t);
         }
 
-        // Drop-down entries are translated too. The closed box keeps a copy of the selected entry, so it is
-        // refreshed after a change; otherwise it would keep showing the item's old English text.
         if (d is ComboBox combo)
         {
             var changed = false;
@@ -304,7 +273,6 @@ public static partial class Localizer
     private static readonly MethodInfo? UpdateSelectionBoxItem =
         typeof(ComboBox).GetMethod("UpdateSelectionBoxItem", BindingFlags.Instance | BindingFlags.NonPublic);
 
-    /// <summary>Makes the closed box show the translated copy of the selected entry.</summary>
     private static void RefreshSelectionBox(ComboBox combo)
     {
         try
@@ -317,24 +285,22 @@ public static partial class Localizer
 
     private static Dictionary<string, string>? _toEnglish;
 
-    // Every translated text of the translation tables, mapped to its English original (exact entries only).
     private static string ToEnglish(string text)
     {
         if (_toEnglish == null)
         {
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var data in new[] { PtData })
-                foreach (var raw in data.Split('\n'))
-                {
-                    var line = raw.TrimEnd('\r');
-                    if (line.Length == 0 || line[0] == '#') continue;
-                    var at = line.IndexOf(" ||| ", StringComparison.Ordinal);
-                    if (at < 0) continue;
-                    var english = line[..at].Trim();
-                    var translated = line[(at + 5)..].Trim();
-                    if (english.Length == 0 || translated.Length == 0 || Placeholder.IsMatch(english)) continue;
-                    map.TryAdd(translated, english);
-                }
+            foreach (var raw in PtData.Split('\n'))
+            {
+                var line = raw.TrimEnd('\r');
+                if (line.Length == 0 || line[0] == '#') continue;
+                var at = line.IndexOf(" ||| ", StringComparison.Ordinal);
+                if (at < 0) continue;
+                var english = line[..at].Trim();
+                var translated = line[(at + 5)..].Trim();
+                if (english.Length == 0 || translated.Length == 0 || Placeholder.IsMatch(english)) continue;
+                map.TryAdd(translated, english);
+            }
             _toEnglish = map;
         }
         var core = text.Trim();
@@ -344,18 +310,11 @@ public static partial class Localizer
         return text[..lead] + original + text[(text.Length - trail)..];
     }
 
-    /// <summary>
-    /// The text to show for one property, or null when it already shows it. A property is remembered by its English original;
-    /// text that code changed since the last pass is a new original.
-    /// </summary>
     private static string? Next(object owner, int slot, string? current)
     {
         if (string.IsNullOrEmpty(current)) return null;
-        // Back in English: any text still in another language's translation goes back to its English original.
-        // This does not depend on what was remembered for the control, so nothing is left in the old language.
         if (!Translating)
         {
-            // The remembered English original also restores text with placeholders, which the exact map cannot reverse.
             if (Entries.TryGetValue(owner, out var back) && back.Slots[slot].Original is { } original)
                 return original == current ? null : original;
             var english = ToEnglish(current);
@@ -363,13 +322,12 @@ public static partial class Localizer
         }
         if (!Entries.TryGetValue(owner, out var entry))
         {
-            if (!Translating) return null;
             if (T(current) == current) return null;
             entry = Entries.GetOrCreateValue(owner);
         }
         var s = entry.Slots[slot];
         if (s.Shown == null || current != s.Shown) s.Original = current;
-        var target = Translating ? T(s.Original!) : s.Original!;
+        var target = T(s.Original!);
         s.Shown = target;
         return target == current ? null : target;
     }

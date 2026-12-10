@@ -735,5 +735,80 @@ DLSS {0} draws this size and upscales it to 1080p. ||| DLSS {0} desenha este tam
 by {0} ||| por {0}
 darner-settings.txt does not exist yet. Start Darner once: the game creates it. ||| O darner-settings.txt ainda não existe. Abra o Darner uma vez: o jogo o cria.
 Could not connect to the remote host. The site may be blocked on your network or temporarily unavailable. Check your internet connection (or try a different network), then try again. ||| Não foi possível conectar ao host remoto. O site pode estar bloqueado na sua rede ou indisponível no momento. Verifique sua conexão com a internet (ou tente outra rede) e tente novamente.
+# ---- HiveQueen v2.1: HiveQueen-Larp, PortWatch VI, Shared Saves, Git & Isolation
+Hive ||| Colmeia
+Featured Port ||| Port em Destaque
+HiveQueen-Larp ||| HiveQueen-Larp
+PortWatch VI ||| PortWatch VI
+PortWatch VI Ranking ||| Ranking PortWatch VI
+PortWatch Ranking ||| Ranking PortWatch
+Platinum ||| Platina
+Gold ||| Ouro
+Silver ||| Prata
+Bronze ||| Bronze
+Iron ||| Ferro
+Standard ||| Padrão
+#1 Platinum ||| #1 Platina
+#2 Gold ||| #2 Ouro
+#3 Silver ||| #3 Prata
+#4 Bronze ||| #4 Bronze
+#5 Iron ||| #5 Ferro
+Rank #{n0} ||| Rank #{n0}
+Progress: {0}% ||| Progresso: {0}%
+Manual Refresh ||| Atualizar Manualmente
+Refresh PortWatch ||| Atualizar PortWatch
+Refreshing PortWatch... ||| Atualizando PortWatch...
+PortWatch refreshed. ||| PortWatch atualizado.
+Last updated: {0} ||| Última atualização: {0}
+Offline snapshot ||| Snapshot offline
+Open Git ||| Abrir Git
+Open Git Repository ||| Abrir Repositório Git
+Git Repository ||| Repositório Git
+No Git repository URL is configured for this port. ||| Nenhuma URL de repositório Git está configurada para este port.
+Sync Git ||| Sincronizar Git
+Sync Source ||| Sincronizar Código
+Compile Locally ||| Compilar Localmente
+Build & Pin SHA-256 ||| Compilar e Registrar SHA-256
+Launch Port ||| Iniciar Port
+Stop Port ||| Parar Port
+Check Release Notes ||| Notas de Release
+Release Notes (Manual) ||| Notas de Release (Manual)
+Isolated Install Folder ||| Pasta de Instalação Isolada
+Isolated Source Folder ||| Pasta de Código Isolada
+Install Folder ||| Pasta de Instalação
+Source Folder ||| Pasta de Código
+Open Install Folder ||| Abrir Pasta de Instalação
+Open Source Folder ||| Abrir Pasta de Código
+Source Override (Local folder or Git URL) ||| Origem Personalizada (Pasta local ou URL Git)
+Reset to Default ||| Restaurar Padrão
+Directory Isolation ||| Isolamento de Diretórios
+Each port runs in its own isolated directory with zero file overwrites. ||| Cada port roda em sua própria pasta isolada, sem sobrescrever arquivos de outros ports.
+Shared Save Vault ||| Cofre de Saves Compartilhado
+Central Save Vault ||| Cofre Central de Saves
+Sync Saves Now ||| Sincronizar Saves Agora
+Open Vault Folder ||| Abrir Pasta do Cofre
+Open Backups Folder ||| Abrir Pasta de Backups
+Save Sync Mode ||| Modo de Sincronização de Saves
+Auto-Sync (Safe Backup + Copy) ||| Sincronização Automática (Backup Seguro + Cópia)
+Shared Link (NTFS Junction) ||| Link Compartilhado (Junção NTFS)
+Isolated (No Sync) ||| Isolado (Sem Sincronização)
+Auto-sync saves before and after launching any port ||| Sincronizar saves automaticamente antes e depois de iniciar qualquer port
+Link via Junction ||| Vincular via Junção
+Linked to Vault ||| Vinculado ao Cofre
+Synced ||| Sincronizado
+Not run yet ||| Ainda não executado
+Vault files: {n0} ||| Arquivos no cofre: {n0}
+Saves synchronized. ||| Saves sincronizados.
+Saves synchronized ({n0} to vault, {n1} to port). ||| Saves sincronizados ({n0} para o cofre, {n1} para o port).
+Backup created before overwriting older files. ||| Backup criado antes de sobrescrever arquivos mais antigos.
+Official DLSS / Streamline ||| DLSS / Streamline Oficial
+Security Inspector ||| Inspetor de Segurança
+Inspector & Changes ||| Inspeção e Mudanças
+Advanced Options ||| Opções Avançadas
+More Actions ||| Mais Ações
+GPU Support ||| Suporte de GPU
+NVIDIA & AMD ||| NVIDIA e AMD
+NVIDIA Only ||| Somente NVIDIA
+AMD Only ||| Somente AMD
 """;
 }

@@ -3,104 +3,15 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using HiveQueen.Services;
-using Microsoft.Win32;
 
 namespace HiveQueen;
 
 /// <summary>
-/// Local source compilation ("Compilar Localmente & Registrar SHA-256") for C:\Darner-HiveQueen
-/// and C:\CNF-Larp, plus local Mods security scanner on the Mods page.
+/// Local source compilation ("Auditar, Compilar &amp; Registrar SHA-256") for HiveQueen-Larp
+/// and PortWatch isolated ports, plus local Mods security scanner on the Mods page.
 /// </summary>
 public partial class MainWindow
 {
-    private async Task BuildLocalDarnerAsync()
-    {
-        if (_nvidiaBusy || _nvidiaRunning) return;
-        var repoDir = !string.IsNullOrWhiteSpace(_config.DarnerSourceDir) && Directory.Exists(_config.DarnerSourceDir)
-            ? _config.DarnerSourceDir
-            : Paths.ResolveOriginPath("Darner-HiveQueen");
-        if (!Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
-        {
-            LocBox.Show($"Repositório local não encontrado:\n{repoDir}", "Darner — Compilar Localmente", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
-
-        var targetFolder = !string.IsNullOrWhiteSpace(_config.NvidiaFolder) && Directory.Exists(_config.NvidiaFolder)
-            ? _config.NvidiaFolder
-            : !string.IsNullOrWhiteSpace(_config.GameFolder) && Directory.Exists(_config.GameFolder)
-                ? _config.GameFolder
-                : "";
-        if (string.IsNullOrWhiteSpace(targetFolder))
-        {
-            var dlg = new OpenFolderDialog { Title = "Escolha a pasta do jogo onde darner.exe será implantado" };
-            if (dlg.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dlg.FolderName)) return;
-            targetFolder = dlg.FolderName;
-        }
-
-        _nvidiaBusy = true;
-        UpdateNvidiaState();
-        NvidiaStatusText.Text = $"Auditando segurança de {repoDir} antes de compilar...";
-        NvidiaLog($"=== Auditoria & Compilar Localmente: {repoDir} ===");
-        try
-        {
-            var (proceed, breachCount) = await SecurityService.RunPreBuildBreachGateAsync(this, repoDir, NvidiaLog, showGreenDialog: true);
-            if (!proceed)
-            {
-                NvidiaStatusText.Text = breachCount > 0
-                    ? $"Compilação bloqueada ({breachCount} brecha(s) detectada(s))."
-                    : "Compilação cancelada pelo usuário.";
-                return;
-            }
-
-            NvidiaStatusText.Text = $"Compilando {repoDir} (cargo build --release -p darner)...";
-            var code = await RunCargoReleaseBuildAsync(repoDir, "darner", NvidiaLog);
-            if (code != 0)
-            {
-                NvidiaStatusText.Text = $"Falha na compilação (código {code}).";
-                NvidiaLog($"[!!] cargo build falhou com código {code}.");
-                return;
-            }
-
-            var builtExe = Path.Combine(repoDir, "target", "release", "darner.exe");
-            if (!File.Exists(builtExe))
-            {
-                NvidiaStatusText.Text = "darner.exe não encontrado após o build.";
-                return;
-            }
-
-            var destExe = Path.Combine(targetFolder, "darner.exe");
-            File.Copy(builtExe, destExe, overwrite: true);
-
-            var shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
-            var shaderDst = Path.Combine(targetFolder, "shader-replace");
-            if (Directory.Exists(shaderSrc))
-                CopyDirectoryRecursive(shaderSrc, shaderDst);
-
-            var gitCommit = await SecurityService.TryReadGitCommitAsync(repoDir);
-            var sha = SecurityService.RegisterCompiledBinary("darner", destExe, repoDir, Directory.Exists(shaderDst) ? shaderDst : null, gitCommit, breachCount);
-            _config.NvidiaFolder = targetFolder;
-            _config.NvidiaTag = gitCommit != null ? $"local-{gitCommit}" : "local-hivequeen";
-            _configService.Save(_config);
-            UpdateHomeSecurityStatus();
-
-            NvidiaLog($"[OK] Implantado: {destExe}");
-            NvidiaLog($"[SHA-256] Binário + Shaders + Commit ({gitCommit ?? "local"}) registrados: {sha}");
-            NvidiaStatusText.Text = breachCount == 0
-                ? $"✔ 0 brechas | Compilado & SHA-256 registrado: {sha[..16]}..."
-                : $"Compilado ({breachCount} alerta(s)) | SHA-256: {sha[..16]}...";
-        }
-        catch (Exception ex)
-        {
-            NvidiaStatusText.Text = "Erro na compilação: " + ex.Message;
-            NvidiaLog("[!!] " + ex.Message);
-        }
-        finally
-        {
-            _nvidiaBusy = false;
-            UpdateNvidiaState();
-        }
-    }
-
     private async Task BuildLocalCnfAsync()
     {
         if (_cnfBusy || _cnfRunning) return;
@@ -113,14 +24,14 @@ public partial class MainWindow
             ? $"Clonando/atualizando repositório Git ({rawInput})..."
             : $"Verificando origem local ({rawInput})...";
         UpdateCnfState();
-        CnfLog("=== Auditoria & Compilação (Origem Híbrida: Pasta Local ou Git) ===");
+        CnfLog("=== Auditoria & Compilação HiveQueen-Larp (Pasta Isolada) ===");
         try
         {
-            var repoDir = await GitSourceService.ResolveOrSyncAsync(rawInput, "cnf-larp", fetchUpdates: false, CnfLog);
+            var repoDir = await GitSourceService.ResolveOrSyncAsync(rawInput, Paths.HiveQueenLarpSlug, fetchUpdates: false, CnfLog);
             if (string.IsNullOrWhiteSpace(repoDir) || !Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
             {
                 _cnfNote = "Repositório/Cargo.toml não encontrado na origem informada.";
-                LocBox.Show($"Repositório válido (com Cargo.toml) não encontrado:\n{rawInput}", "CNF — Compilar", MessageBoxButton.OK, MessageBoxImage.Error);
+                LocBox.Show($"Repositório válido (com Cargo.toml) não encontrado:\n{rawInput}", "HiveQueen-Larp — Compilar", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -169,7 +80,7 @@ public partial class MainWindow
             DeployCleanCnfLaunchScripts(repoDir, CnfFolderPath);
 
             var gitCommit = await SecurityService.TryReadGitCommitAsync(repoDir);
-            var sha = SecurityService.RegisterCompiledBinary("cnf-larp", destExe, repoDir, Directory.Exists(shaderDst) ? shaderDst : null, gitCommit, breachCount);
+            var sha = SecurityService.RegisterCompiledBinary(Paths.HiveQueenLarpSlug, destExe, repoDir, Directory.Exists(shaderDst) ? shaderDst : null, gitCommit, breachCount);
             _config.CnfSourceDir = repoDir;
             _config.CnfTag = gitCommit != null ? $"local-{gitCommit}" : "local-hivequeen";
             _configService.Save(_config);
@@ -181,7 +92,7 @@ public partial class MainWindow
             if (!string.IsNullOrWhiteSpace(_config.GameFolder)) CnfLog($"[JOGO]    {_config.GameFolder}");
             CnfLog($"[SHA-256] Binário + Shaders + Commit ({gitCommit ?? "local"}) registrados: {sha}");
             _cnfNote = breachCount == 0
-                ? $"✔ 0 brechas | Fonte: {Path.GetFileName(repoDir)} | Saída: {destExe}\nSHA-256: {sha[..16]}..."
+                ? $"0 brechas | Fonte: {Path.GetFileName(repoDir)} | Saída: {destExe}\nSHA-256: {sha[..16]}..."
                 : $"Compilado ({breachCount} alerta(s)) | Saída: {destExe} | SHA-256: {sha[..16]}...";
         }
         catch (Exception ex)
@@ -244,7 +155,8 @@ public partial class MainWindow
     {
         var vcvars = await DependencyService.FindVcvars64Async(CancellationToken.None);
         var manualEnv = vcvars == null ? DependencyService.FindMsvcEnvironment() : null;
-        var buildScript = Path.Combine(Path.GetTempPath(), $"HiveQueen-build-{packageName}.cmd");
+        var safeTag = string.IsNullOrWhiteSpace(packageName) ? "port" : packageName;
+        var buildScript = Path.Combine(Path.GetTempPath(), $"HiveQueen-build-{safeTag}.cmd");
         var lines = new List<string> { "@echo off", "chcp 65001 >NUL" };
         if (vcvars != null)
         {
@@ -259,11 +171,14 @@ public partial class MainWindow
         lines.Add("set \"HQ_CARGO_BIN=%USERPROFILE%\\.cargo\\bin\"");
         lines.Add("if defined CARGO_HOME set \"HQ_CARGO_BIN=%CARGO_HOME%\\bin\"");
         lines.Add("if exist \"%HQ_CARGO_BIN%\\rustup.exe\" set \"PATH=%HQ_CARGO_BIN%;%PATH%\"");
-        lines.Add($"cargo build --release -p {packageName}");
+        var cargoCmd = string.IsNullOrWhiteSpace(packageName)
+            ? "cargo build --release"
+            : $"cargo build --release -p {packageName}";
+        lines.Add(cargoCmd);
         lines.Add("exit /b %ERRORLEVEL%");
         await File.WriteAllLinesAsync(buildScript, lines, new UTF8Encoding(false));
 
-        log($"> cargo build --release -p {packageName}  (cwd: {repoDir})");
+        log($"> {cargoCmd}  (cwd: {repoDir})");
         return await ProcessRunner.RunAsync("cmd.exe", $"/d /c \"\"{buildScript}\"\"", repoDir, log);
     }
 
@@ -276,19 +191,20 @@ public partial class MainWindow
             File.Copy(file, Path.Combine(dstDir, Path.GetRelativePath(srcDir, file)), overwrite: true);
     }
 
-    // ---- Local Mods Security Scanner (replaces removed remote ViceX / WorldSmith downloaders) ----
+    // ---- Local Mods Security Scanner ----
 
     private void RefreshLocalModsScanner()
     {
         if (LocalModsListBox == null) return;
-        var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var folders = new (string Runner, string Dir)[]
+        var folders = new List<(string Runner, string Dir)>
         {
-            ("Darner mods", Path.Combine(localApp, "darner", "mods")),
-            ("Darner mfg-unlocker", Path.Combine(localApp, "darner", "mfg-unlocker")),
-            ("VIctory mods", Path.Combine(localApp, "victory", "mods")),
-            ("CNF mods", Path.Combine(localApp, "CNF-Larp", "mods"))
+            ("HiveQueen-Larp mods", Path.Combine(Paths.HiveQueenLarpDir, "mods"))
         };
+        if (Directory.Exists(Paths.PortsRootDir))
+        {
+            foreach (var portDir in Directory.EnumerateDirectories(Paths.PortsRootDir))
+                folders.Add(($"{Path.GetFileName(portDir)} mods", Path.Combine(portDir, "mods")));
+        }
 
         var lines = new List<string>();
         foreach (var (runner, dir) in folders)

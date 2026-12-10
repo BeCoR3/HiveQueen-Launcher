@@ -281,13 +281,27 @@ public static class SecurityService
         var findings = new List<(string Severity, string Path, string Detail)>();
         var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-        var modDirs = new[]
+        var modDirs = new List<string>
         {
+            Path.Combine(Paths.HiveQueenLarpDir, "mods"),
+            Path.Combine(localApp, "CNF-Larp", "mods"),
             Path.Combine(localApp, "darner", "mods"),
             Path.Combine(localApp, "darner", "mfg-unlocker"),
-            Path.Combine(localApp, "victory", "mods"),
-            Path.Combine(localApp, "CNF-Larp", "mods")
+            Path.Combine(localApp, "victory", "mods")
         };
+
+        if (Directory.Exists(Paths.PortsRootDir))
+        {
+            try
+            {
+                foreach (var portDir in Directory.EnumerateDirectories(Paths.PortsRootDir))
+                {
+                    var pMods = Path.Combine(portDir, "mods");
+                    if (Directory.Exists(pMods)) modDirs.Add(pMods);
+                }
+            }
+            catch { /* skip inaccessible */ }
+        }
 
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -515,37 +529,48 @@ public static class SecurityService
 
             var localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             var gameDir = !string.IsNullOrWhiteSpace(configuredGameFolder) ? configuredGameFolder : Paths.ResolveOriginPath("GTA6.Xbox.v1.0.2.1-CYBERLEEK");
-            var darnerExe = !string.IsNullOrWhiteSpace(configuredDarnerExe) && File.Exists(configuredDarnerExe)
-                ? configuredDarnerExe
-                : Path.Combine(Paths.ResolveOriginPath("Darner-HiveQueen"), "target", "release", "darner.exe");
-            var cnfRoot = Path.Combine(localApp, "CNF-Larp");
-            var larpExe = File.Exists(Path.Combine(cnfRoot, "larp.exe"))
-                ? Path.Combine(cnfRoot, "larp.exe")
+            var hiveLarpRoot = Paths.HiveQueenLarpDir;
+            var hiveLarpExe = Paths.HiveQueenLarpExe;
+            var larpExe = File.Exists(hiveLarpExe)
+                ? hiveLarpExe
                 : File.Exists(Path.Combine(Paths.ResolveOriginPath("HiveQueen-CNF-Fork"), "target", "release", "larp.exe"))
                     ? Path.Combine(Paths.ResolveOriginPath("HiveQueen-CNF-Fork"), "target", "release", "larp.exe")
-                    : Path.Combine(Paths.ResolveOriginPath("CNF-Larp"), "target", "release", "larp.exe");
+                    : hiveLarpExe;
 
             AddBinary("HiveQueen.exe", Environment.ProcessPath, "hivequeen");
-            AddBinary("darner.exe", darnerExe, "darner");
-            AddBinary("larp.exe", larpExe, "cnf-larp");
-            AddBinary("MFGUnlocker.dll (darner)", Path.Combine(localApp, "darner", "mfg-unlocker", "MFGUnlocker.dll"));
-            AddBinary("vicex.dll (darner mods)", Path.Combine(localApp, "darner", "mods", "vicex.dll"));
-            AddBinary("worldsmith.dll (darner mods)", Path.Combine(localApp, "darner", "mods", "worldsmith.dll"));
+            AddBinary("HiveQueen-Larp (larp.exe)", larpExe, "hivequeen-larp");
 
-            var dllSearchDirs = new[]
+            var dllSearchDirs = new List<string?>
             {
                 gameDir,
-                Path.GetDirectoryName(darnerExe),
                 Path.Combine(gameDir, "D3D12"),
-                cnfRoot,
-                Path.Combine(cnfRoot, "D3D12"),
-                Path.Combine(localApp, "darner", "nvidia-sdk"),
-                Path.Combine(localApp, "darner", "mods"),
-                Path.Combine(localApp, "victory", "mods"),
-                Path.Combine(cnfRoot, "mods")
-            }.Where(d => !string.IsNullOrWhiteSpace(d) && Directory.Exists(d)).Distinct(StringComparer.OrdinalIgnoreCase);
+                hiveLarpRoot,
+                Path.Combine(hiveLarpRoot, "D3D12"),
+                Path.Combine(hiveLarpRoot, "mods")
+            };
 
-            foreach (var dir in dllSearchDirs)
+            if (Directory.Exists(Paths.PortsRootDir))
+            {
+                try
+                {
+                    foreach (var portDir in Directory.EnumerateDirectories(Paths.PortsRootDir))
+                    {
+                        var slug = Path.GetFileName(portDir);
+                        foreach (var exe in Directory.EnumerateFiles(portDir, "*.exe", SearchOption.TopDirectoryOnly))
+                            AddBinary($"{slug} ({Path.GetFileName(exe)})", exe, $"port:{slug}");
+                        dllSearchDirs.Add(portDir);
+                        dllSearchDirs.Add(Path.Combine(portDir, "D3D12"));
+                        dllSearchDirs.Add(Path.Combine(portDir, "mods"));
+                    }
+                }
+                catch { /* ignore */ }
+            }
+
+            var validDllDirs = dllSearchDirs
+                .Where(d => !string.IsNullOrWhiteSpace(d) && Directory.Exists(d))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var dir in validDllDirs)
             {
                 try
                 {

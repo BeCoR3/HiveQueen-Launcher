@@ -2,22 +2,18 @@
 using System.IO;
 using System.IO.Compression;
 using System.Windows;
-using System.Windows.Controls;
 using HiveQueen.Services;
 using Microsoft.Win32;
 
 namespace HiveQueen;
 
 /// <summary>
-/// Offline-hardened Auto Save: remote GitHub zip downloads are removed.
-/// Reads save .zip files from local directories (e.g. .\saves or %LOCALAPPDATA%\HiveQueen\saves)
-/// or via local "Import Save (.zip)...", keeping saves.old backup and Re-Save 100% functional.
+/// Offline local save .zip importer with automatic saves.old backup and Re-Save restoration,
+/// integrated with HiveQueen-Larp and the Shared Save Vault.
 /// </summary>
 public partial class MainWindow
 {
-    private const string AutoSaveDarner = "Darner";
-    private const string AutoSaveVictory = "VIctory";
-    private const string AutoSaveCnf = "CNF";
+    private const string AutoSaveLarp = "HiveQueen-Larp";
     private const string AutoSaveBackupName = "saves.old";
 
     public sealed record AutoSaveItem(string Name, string LocalZipPath, string InstalledOn);
@@ -25,24 +21,16 @@ public partial class MainWindow
     private bool _autoSaveBusy;
     private List<(string Name, string LocalZipPath)> _autoSaveSaves = new();
 
-    private static string? AutoSaveSavesFolder(string label)
-    {
-        if (label == AutoSaveDarner) return FindSavesFolder();
-        if (label == AutoSaveCnf) return CnfSavesPath;
-        return FindSavesFolderIn(Path.Combine(VictoryBasedHome(), "data"));
-    }
+    private static string? AutoSaveTargetFolder() =>
+        CnfSavesPath ?? SharedSaveService.DiscoverPortSaveDir(Paths.HiveQueenLarpSlug, Paths.HiveQueenLarpDir);
 
     private static string AutoSaveBackupPath(string saves) =>
         Path.Combine(Path.GetDirectoryName(saves)!, AutoSaveBackupName);
 
     private static bool AutoSaveHasBackup()
     {
-        foreach (var label in new[] { AutoSaveDarner, AutoSaveVictory, AutoSaveCnf })
-        {
-            var saves = AutoSaveSavesFolder(label);
-            if (saves != null && Directory.Exists(AutoSaveBackupPath(saves))) return true;
-        }
-        return false;
+        var saves = AutoSaveTargetFolder();
+        return saves != null && Directory.Exists(AutoSaveBackupPath(saves));
     }
 
     private void UpdateAutoSaveButtons()
@@ -87,11 +75,10 @@ public partial class MainWindow
         var installed = _config.AutoSaveInstalled;
         AutoSaveListBox.ItemsSource = _autoSaveSaves.Select(save =>
         {
-            var runners = new List<string>();
-            if (installed.TryGetValue(AutoSaveDarner, out var d) && d == save.Name) runners.Add(AutoSaveDarner);
-            if (installed.TryGetValue(AutoSaveVictory, out var v) && v == save.Name) runners.Add(AutoSaveVictory);
-            if (installed.TryGetValue(AutoSaveCnf, out var c) && c == save.Name) runners.Add(AutoSaveCnf);
-            return new AutoSaveItem(save.Name, save.LocalZipPath, runners.Count == 0 ? "" : "   Installed: " + string.Join(", ", runners));
+            var tag = installed.TryGetValue(AutoSaveLarp, out var c) && c == save.Name
+                ? "   Instalado: HiveQueen-Larp"
+                : "";
+            return new AutoSaveItem(save.Name, save.LocalZipPath, tag);
         }).ToList();
     }
 
@@ -100,11 +87,19 @@ public partial class MainWindow
         if (_autoSaveBusy) return;
         var dlg = new OpenFileDialog
         {
-            Title = "Selecionar arquivo .zip de save local",
-            Filter = "Save Archive (*.zip)|*.zip"
+            Title = "Importar arquivo de save local (.zip)",
+            Filter = "Arquivos ZIP (*.zip)|*.zip"
         };
-        if (dlg.ShowDialog(this) != true) return;
-        await InstallLocalSaveZipAsync(Path.GetFileNameWithoutExtension(dlg.FileName), dlg.FileName);
+        if (dlg.ShowDialog(this) != true || !File.Exists(dlg.FileName)) return;
+
+        var destDir = Path.Combine(SecurityService.HiveQueenDataDir, "saves");
+        Directory.CreateDirectory(destDir);
+        var destZip = Path.Combine(destDir, Path.GetFileName(dlg.FileName));
+        if (!string.Equals(Path.GetFullPath(dlg.FileName), Path.GetFullPath(destZip), StringComparison.OrdinalIgnoreCase))
+            File.Copy(dlg.FileName, destZip, overwrite: true);
+
+        await RefreshAutoSaveListAsync();
+        AutoSaveInfoText.Text = $"Importado localmente: {Path.GetFileName(destZip)}";
     }
 
     private async void AutoSaveInstall_Click(object sender, RoutedEventArgs e)
@@ -112,242 +107,101 @@ public partial class MainWindow
         if (_autoSaveBusy) return;
         if (AutoSaveListBox.SelectedItem is not AutoSaveItem save)
         {
-            LocBox.Show("Escolha um save na lista ou clique em 'Importar .zip Local...'.", "Auto Save", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("Selecione um save .zip da lista primeiro.", "Saves", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        await InstallLocalSaveZipAsync(save.Name, save.LocalZipPath);
-    }
-
-    private async Task InstallLocalSaveZipAsync(string saveName, string zipPath)
-    {
-        if (!File.Exists(zipPath))
+        var savesDir = AutoSaveTargetFolder();
+        if (savesDir == null)
         {
-            LocBox.Show("Arquivo de save não encontrado: " + zipPath, "Auto Save", MessageBoxButton.OK, MessageBoxImage.Error);
+            LocBox.Show("Inicie o HiveQueen-Larp uma vez para criar a pasta de saves antes de importar um .zip.", "Saves", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
-        }
-
-        var made = new List<string>();
-        try
-        {
-            foreach (var label in new[] { AutoSaveDarner, AutoSaveVictory, AutoSaveCnf })
-            {
-                var saves = AutoSaveSavesFolder(label);
-                if (saves == null) continue;
-                var backup = AutoSaveBackupPath(saves);
-                if (Directory.Exists(backup)) continue;
-                await Task.Run(() => CopyAutoSaveBackup(saves, backup));
-                made.Add(label);
-            }
-        }
-        catch (Exception ex)
-        {
-            LocBox.Show("Could not make the saves.old backup: " + ex.Message, "Auto Save", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
-        if (made.Count > 0)
-        {
-            LocBox.Show(
-                "Your current save was kept in a backup folder called saves.old, next to the saves folder, for: " +
-                string.Join(", ", made) + ".\n\n" +
-                "This backup stays the same from now on, however often you install. To bring your current save back, press Re-Save.",
-                "Auto Save", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-
-        var darnerBox = new CheckBox { Content = "Darner", IsChecked = true, Margin = new Thickness(0, 0, 0, 8), FontSize = 13, Foreground = Hex("#2F1D0E") };
-        var victoryBox = new CheckBox { Content = "VIctory Based Runners", IsChecked = false, Margin = new Thickness(0, 0, 0, 8), FontSize = 13, Foreground = Hex("#2F1D0E") };
-        var ok = new Button { Content = "Install", Style = (Style)FindResource("HoneyPrimaryButton"), Padding = new Thickness(18, 8, 18, 8), IsDefault = true };
-        var cancel = new Button { Content = "Cancel", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(18, 8, 18, 8), IsCancel = true };
-        var cnfBox = new CheckBox { Content = "CNF", IsChecked = false, Margin = new Thickness(0, 0, 0, 8), FontSize = 13, Foreground = Hex("#2F1D0E") };
-        var win = NewDialog("Install local save", 460, 300);
-        var picked = false;
-        ok.Click += (_, _) =>
-        {
-            if (darnerBox.IsChecked != true && victoryBox.IsChecked != true && cnfBox.IsChecked != true)
-            {
-                LocBox.Show(win, "Choose at least one runner.", "Auto Save", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            picked = true;
-            win.Close();
-        };
-        win.Content = DialogLayout(new UIElement[]
-        {
-            Txt("Install \"" + saveName + "\" into:", 14, "#2F1D0E"),
-            darnerBox,
-            victoryBox,
-            cnfBox
-        }, ok, cancel);
-        win.ShowDialog();
-        if (!picked) return;
-
-        var targets = new List<string>();
-        if (darnerBox.IsChecked == true) targets.Add(AutoSaveDarner);
-        if (victoryBox.IsChecked == true) targets.Add(AutoSaveVictory);
-        if (cnfBox.IsChecked == true) targets.Add(AutoSaveCnf);
-        var missing = targets.Where(t => AutoSaveSavesFolder(t) == null).ToList();
-        if (missing.Count > 0)
-        {
-            LocBox.Show("Start " + string.Join(" and ", missing) + " once first, so its saves folder (data\\<TITLE_ID>\\saves) is created. Nothing was installed there.",
-                "Auto Save", MessageBoxButton.OK, MessageBoxImage.Information);
-            targets = targets.Except(missing).ToList();
-            if (targets.Count == 0) return;
         }
 
         _autoSaveBusy = true;
         UpdateAutoSaveButtons();
-        var done = new List<string>();
+        AutoSaveInfoText.Text = $"Instalando {save.Name}...";
         try
         {
-            AutoSaveInfoText.Text = "Installing " + saveName + "...";
-            foreach (var label in targets)
-            {
-                var saves = AutoSaveSavesFolder(label)!;
-                await Task.Run(() => ReplaceSavesFolder(zipPath, saves));
-                _config.AutoSaveInstalled[label] = saveName;
-                done.Add(label);
-            }
-            AutoSaveInfoText.Text = "Installed " + saveName + " into " + string.Join(", ", done) + ".";
+            await Task.Run(() => InstallZipIntoSaves(save.LocalZipPath, savesDir));
+            _config.AutoSaveInstalled[AutoSaveLarp] = save.Name;
+            _configService.Save(_config);
+            AutoSaveInfoText.Text = $"{save.Name} instalado em HiveQueen-Larp (backup em saves.old).";
+            RefreshSharedSaveView();
         }
         catch (Exception ex)
         {
-            LocBox.Show("Install failed: " + ex.Message, "Auto Save", MessageBoxButton.OK, MessageBoxImage.Error);
+            AutoSaveInfoText.Text = "Erro ao instalar save: " + ex.Message;
         }
         finally
         {
-            if (done.Count > 0) _configService.Save(_config);
             _autoSaveBusy = false;
-            UpdateAutoSaveButtons();
             RebuildAutoSaveList();
         }
     }
 
-    private List<string>? PickReSaveTargets(List<string> labels)
+    private static void InstallZipIntoSaves(string zipPath, string savesDir)
     {
-        List<string>? result = null;
-        var win = NewDialog("Re-Save", 420, 340);
-        var stack = new StackPanel();
-        void Add(string text, List<string> chosen)
+        var backup = AutoSaveBackupPath(savesDir);
+        if (!Directory.Exists(backup) && Directory.Exists(savesDir))
         {
-            var button = new Button
+            Directory.CreateDirectory(backup);
+            foreach (var f in Directory.EnumerateFiles(savesDir, "*", SearchOption.AllDirectories))
             {
-                Content = text,
-                Style = (Style)FindResource("SecondaryButton"),
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(14, 8, 14, 8),
-                Margin = new Thickness(0, 0, 0, 6)
-            };
-            button.Click += (_, _) => { result = chosen; win.Close(); };
-            stack.Children.Add(button);
+                var rel = Path.GetRelativePath(savesDir, f);
+                var dst = Path.Combine(backup, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                File.Copy(f, dst, overwrite: true);
+            }
         }
-        foreach (var label in labels) Add(label, new List<string> { label });
-        if (labels.Count > 1) Add("All (" + string.Join(", ", labels) + ")", new List<string>(labels));
-        var close = new Button { Content = "Cancel", Style = (Style)FindResource("SecondaryButton"), Padding = new Thickness(18, 8, 18, 8), IsCancel = true };
-        win.Content = DialogLayout(new UIElement[] { Txt("Which runner's saves do you want to bring back?", 14, "#2F1D0E"), stack }, close);
-        win.ShowDialog();
-        return result;
+
+        Directory.CreateDirectory(savesDir);
+        using var archive = ZipFile.OpenRead(zipPath);
+        foreach (var entry in archive.Entries)
+        {
+            if (string.IsNullOrEmpty(entry.Name)) continue;
+            var fullDest = Path.GetFullPath(Path.Combine(savesDir, entry.FullName));
+            var fullRoot = Path.GetFullPath(savesDir) + Path.DirectorySeparatorChar;
+            if (!fullDest.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(fullDest)!);
+            entry.ExtractToFile(fullDest, overwrite: true);
+        }
     }
 
     private async void AutoSaveReSave_Click(object sender, RoutedEventArgs e)
     {
         if (_autoSaveBusy) return;
-        if (!AutoSaveHasBackup()) { UpdateAutoSaveButtons(); return; }
-        var backups = new List<(string Label, string Saves, string Backup)>();
-        foreach (var label in new[] { AutoSaveDarner, AutoSaveVictory, AutoSaveCnf })
+        var savesDir = AutoSaveTargetFolder();
+        if (savesDir == null || !Directory.Exists(AutoSaveBackupPath(savesDir)))
         {
-            var saves = AutoSaveSavesFolder(label);
-            if (saves == null) continue;
-            var backup = AutoSaveBackupPath(saves);
-            if (Directory.Exists(backup)) backups.Add((label, saves, backup));
-        }
-        if (backups.Count == 0)
-        {
-            LocBox.Show("There is no saves.old backup to bring back yet.", "Re-Save", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show("Nenhum backup saves.old encontrado.", "Re-Save", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (backups.Count > 1)
-        {
-            var picked = PickReSaveTargets(backups.Select(b => b.Label).ToList());
-            if (picked == null) return;
-            backups = backups.Where(b => picked.Contains(b.Label)).ToList();
-        }
-        var names = string.Join(", ", backups.Select(b => b.Label));
-        if (LocBox.Show("Re-Save brings back the saves from before Install for: " + names + ". The current saves folder is deleted. Continue?",
-                "Re-Save", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        if (LocBox.Show("Restaurar o backup anterior (saves.old)?", "Re-Save", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
         _autoSaveBusy = true;
         UpdateAutoSaveButtons();
         try
         {
+            var backup = AutoSaveBackupPath(savesDir);
             await Task.Run(() =>
             {
-                foreach (var b in backups)
-                {
-                    if (Directory.Exists(b.Saves)) Directory.Delete(b.Saves, true);
-                    Directory.Move(b.Backup, b.Saves);
-                }
+                if (Directory.Exists(savesDir)) Directory.Delete(savesDir, recursive: true);
+                Directory.Move(backup, savesDir);
             });
-            foreach (var b in backups) _config.AutoSaveInstalled.Remove(b.Label);
+            _config.AutoSaveInstalled.Remove(AutoSaveLarp);
             _configService.Save(_config);
-            AutoSaveInfoText.Text = "Re-Saved: " + names + ".";
+            AutoSaveInfoText.Text = "Backup saves.old restaurado.";
+            RefreshSharedSaveView();
         }
         catch (Exception ex)
         {
-            LocBox.Show("Re-Save failed: " + ex.Message, "Re-Save", MessageBoxButton.OK, MessageBoxImage.Error);
+            AutoSaveInfoText.Text = "Falha ao restaurar: " + ex.Message;
         }
         finally
         {
             _autoSaveBusy = false;
-            UpdateAutoSaveButtons();
             RebuildAutoSaveList();
         }
-    }
-
-    private static void CopyAutoSaveBackup(string saves, string backup)
-    {
-        var temp = backup + ".tmp";
-        if (Directory.Exists(temp)) Directory.Delete(temp, true);
-        Directory.CreateDirectory(temp);
-        foreach (var dir in Directory.EnumerateDirectories(saves, "*", SearchOption.AllDirectories))
-            Directory.CreateDirectory(Path.Combine(temp, Path.GetRelativePath(saves, dir)));
-        foreach (var file in Directory.EnumerateFiles(saves, "*", SearchOption.AllDirectories))
-            File.Copy(file, Path.Combine(temp, Path.GetRelativePath(saves, file)), true);
-        Directory.Move(temp, backup);
-    }
-
-    private static void ReplaceSavesFolder(string zipPath, string saves)
-    {
-        var staging = saves + ".new";
-        if (Directory.Exists(staging)) Directory.Delete(staging, true);
-        Directory.CreateDirectory(staging);
-        try
-        {
-            var root = Path.GetFullPath(staging) + Path.DirectorySeparatorChar;
-            using var zip = ZipFile.OpenRead(zipPath);
-            foreach (var entry in zip.Entries)
-            {
-                var name = entry.FullName.Replace('\\', '/');
-                if (!name.StartsWith("saves/", StringComparison.OrdinalIgnoreCase)) continue;
-                var relative = name["saves/".Length..];
-                if (relative.Length == 0) continue;
-                var target = Path.GetFullPath(Path.Combine(staging, relative.Replace('/', Path.DirectorySeparatorChar)));
-                if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Unsafe path in the save: " + entry.FullName);
-                if (name.EndsWith('/'))
-                {
-                    Directory.CreateDirectory(target);
-                    continue;
-                }
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                entry.ExtractToFile(target, overwrite: true);
-            }
-        }
-        catch
-        {
-            if (Directory.Exists(staging)) Directory.Delete(staging, true);
-            throw;
-        }
-        if (Directory.Exists(saves)) Directory.Delete(saves, true);
-        Directory.Move(staging, saves);
     }
 }

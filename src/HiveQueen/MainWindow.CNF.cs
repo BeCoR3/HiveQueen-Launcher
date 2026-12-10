@@ -23,8 +23,7 @@ public partial class MainWindow
     private CancellationTokenSource? _cnfCts;
     private readonly ConcurrentQueue<string> _cnfLogQueue = new();
 
-    private static string CnfFolderPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CNF-Larp");
+    private static string CnfFolderPath => Paths.HiveQueenLarpDir;
 
     private static string CnfExePath
     {
@@ -75,6 +74,13 @@ public partial class MainWindow
         CnfStopButton.IsEnabled = _cnfRunning;
         if (CnfSourceHybridBox != null && !CnfSourceHybridBox.IsKeyboardFocusWithin)
             CnfSourceHybridBox.Text = _config.CnfSourceDir;
+        if (CnfSharedSaveBadgeText != null)
+        {
+            var mode = SharedSaveService.GetEffectiveMode(Paths.HiveQueenLarpSlug, _config);
+            CnfSharedSaveBadgeText.Text = mode == SaveSyncMode.Junction
+                ? "Shared Save Vault: Junction"
+                : "Shared Save Vault: Auto-Sync";
+        }
         UpdateCnfComponentsStatus();
         UpdateCnfOptInState();
     }
@@ -111,7 +117,7 @@ public partial class MainWindow
         UpdateCnfState();
         try
         {
-            var resolved = await GitSourceService.ResolveOrSyncAsync(input, "cnf-larp", fetchUpdates: true, CnfLog);
+            var resolved = await GitSourceService.ResolveOrSyncAsync(input, Paths.HiveQueenLarpSlug, fetchUpdates: true, CnfLog);
             _cnfNote = resolved != null
                 ? $"Origem pronta: {resolved}"
                 : "Falha ao sincronizar origem Git (verifique o log abaixo).";
@@ -397,14 +403,14 @@ public partial class MainWindow
         var shaderDir = Path.Combine(CnfFolderPath, "shader-replace");
         var gitCommit = await SecurityService.TryReadGitCommitAsync(_config.CnfSourceDir);
         var sha = SecurityService.RegisterCompiledBinary(
-            "cnf-larp",
+            Paths.HiveQueenLarpSlug,
             CnfExePath,
             _config.CnfSourceDir,
             Directory.Exists(shaderDir) ? shaderDir : null,
             gitCommit,
             breachCount: 0);
         _cnfNote = $"SHA-256 registrado: {sha[..16]}...";
-        CnfLog($"[SHA-256] Registrado cnf-larp ({CnfExePath}) | Shaders + Commit ({gitCommit ?? "local"}): {sha}");
+        CnfLog($"[SHA-256] Registrado hivequeen-larp ({CnfExePath}) | Shaders + Commit ({gitCommit ?? "local"}): {sha}");
         UpdateCnfState();
     }
 
@@ -463,10 +469,12 @@ public partial class MainWindow
             return;
         }
 
-        if (!SecurityService.VerifyBinaryBeforeLaunch(this, "cnf-larp", CnfExePath, "local-cnf", CnfLog))
+        if (!SecurityService.VerifyBinaryBeforeLaunch(this, Paths.HiveQueenLarpSlug, CnfExePath, "local-hivequeen-larp", CnfLog))
             return;
         if (!SecurityService.ScanThirdPartyBinariesAndWarn(this, gameFolder, CnfFolderPath, CnfLog))
             return;
+
+        await SharedSaveService.PreLaunchSyncAsync(Paths.HiveQueenLarpSlug, CnfFolderPath, _config, CnfLog);
 
         var dataDir = Path.Combine(CnfFolderPath, "data");
         var cacheDir = Path.Combine(CnfFolderPath, "cache");
@@ -590,6 +598,7 @@ public partial class MainWindow
             _cnfCts = null;
             cts.Dispose();
             _cnfRunning = false;
+            await SharedSaveService.PostLaunchSyncAsync(Paths.HiveQueenLarpSlug, CnfFolderPath, _config, CnfLog);
             UpdateCnfState();
             LoadCnfSettings();
         }
@@ -603,21 +612,17 @@ public partial class MainWindow
 
     private void RefreshCnfPaths()
     {
-        if (CnfSavePathBox == null || CnfModsPathBox == null) return;
-        var saves = CnfSavesPath;
-        CnfSavePathBox.Text = saves ?? Localizer.T("Not found yet. Start CNF once so its data\\TITLE_ID\\saves folder is created, then press Refresh.");
-        CnfSavePathBox.FlowDirection = saves == null && Localizer.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        CnfSaveOpenButton.IsEnabled = saves != null;
+        if (CnfModsPathBox == null) return;
         CnfModsPathBox.Text = CnfModsPath;
         try
         {
             Directory.CreateDirectory(CnfModsPath);
-            CnfModsOpenButton.IsEnabled = true;
+            if (CnfModsOpenButton != null) CnfModsOpenButton.IsEnabled = true;
         }
         catch (Exception ex)
         {
-            CnfModsOpenButton.IsEnabled = false;
-            CnfLog("The CNF folders could not be created: " + ex.Message);
+            if (CnfModsOpenButton != null) CnfModsOpenButton.IsEnabled = false;
+            CnfLog("The HiveQueen-Larp mods folder could not be created: " + ex.Message);
         }
     }
 

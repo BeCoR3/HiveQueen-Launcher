@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
+using System.Diagnostics;
 using System.IO;
+using HiveQueen.Models;
 
 namespace HiveQueen.Services;
 
 /// <summary>
 /// Resolves a hybrid source input — either a local folder path (C:\...) OR a Git/GitHub URL
-/// (https://... / http://... / git@...) — and safely fetches/clones using OpenSSL TLS before
-/// handing the local directory to SecurityService.RunPreBuildBreachGateAsync and Cargo.
+/// (https://... / http://... / git@...) — and safely fetches/clones into an isolated per-port
+/// source directory (%LOCALAPPDATA%\HiveQueen\Sources\&lt;slug&gt;) using OpenSSL TLS and --no-tags.
 /// </summary>
 public static class GitSourceService
 {
@@ -37,16 +39,94 @@ public static class GitSourceService
         return "git.exe";
     }
 
-    public static string ManagedSourceDir(string portKey)
+    /// <summary>
+    /// Isolated Git source clone directory for a port: %LOCALAPPDATA%\HiveQueen\Sources\&lt;slug&gt;.
+    /// </summary>
+    public static string ManagedSourceDir(string portSlug) =>
+        Paths.GetPortSourceDir(portSlug);
+
+    /// <summary>
+    /// Normalizes a Git URL to a browsable web URL (strips trailing .git, converts git@github.com:org/repo.git).
+    /// </summary>
+    public static string ToBrowserUrl(string? gitUrl)
     {
-        var safe = new string(portKey.Where(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_').ToArray());
-        if (string.IsNullOrWhiteSpace(safe)) safe = "custom";
-        return Path.Combine(SecurityService.HiveQueenDataDir, "sources", safe);
+        if (string.IsNullOrWhiteSpace(gitUrl)) return "";
+        var s = gitUrl.Trim();
+        if (s.StartsWith("git@github.com:", StringComparison.OrdinalIgnoreCase))
+            s = "https://github.com/" + s["git@github.com:".Length..];
+        if (s.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+            s = s[..^4];
+        return s;
+    }
+
+    /// <summary>
+    /// Opens a port's Git repository URL in the user's default web browser (strictly on user click).
+    /// </summary>
+    public static bool OpenGitUrlInBrowser(string? gitUrl, out string? error)
+    {
+        error = null;
+        var url = ToBrowserUrl(gitUrl);
+        if (string.IsNullOrWhiteSpace(url) ||
+            (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
+             !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+        {
+            error = Localizer.T("No Git repository URL is configured for this port.");
+            return false;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Resolves the effective source input for a PortWatch port (user override if configured, else default Git URL)
+    /// and clones/fetches it into %LOCALAPPDATA%\HiveQueen\Sources\&lt;slug&gt;.
+    /// </summary>
+    public static Task<string?> ResolveOrSyncPortAsync(
+        string portSlug,
+        string defaultGitUrl,
+        AppConfig config,
+        bool fetchUpdates,
+        Action<string> log,
+        CancellationToken ct = default)
+    {
+        var sourceInput = config.PortSourceOverrides.TryGetValue(portSlug, out var custom) && !string.IsNullOrWhiteSpace(custom)
+            ? custom
+            : defaultGitUrl;
+        return ResolveOrSyncAsync(sourceInput, portSlug, fetchUpdates, log, ct);
+    }
+
+    /// <summary>
+    /// Returns the short HEAD commit hash of a local Git repository, or null if unavailable.
+    /// </summary>
+    public static async Task<string?> GetHeadRevisionAsync(string repoDir)
+    {
+        if (string.IsNullOrWhiteSpace(repoDir) || !Directory.Exists(Path.Combine(repoDir, ".git")))
+            return null;
+        try
+        {
+            var git = FindGitExe() ?? "git.exe";
+            var rev = (await ProcessRunner.RunAndCaptureAsync(git, "rev-parse --short HEAD", repoDir)).Trim();
+            return rev.Length >= 7 && rev.Length <= 40 ? rev : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     /// <summary>
     /// Resolves a hybrid input (local path OR http(s) Git URL) into a local repository directory.
-    /// If <paramref name="hybridInput"/> is a Git URL, clones or fetches into %LOCALAPPDATA%\HiveQueen\sources\<portKey>.
+    /// If <paramref name="hybridInput"/> is a Git URL, clones or fetches into %LOCALAPPDATA%\HiveQueen\Sources\&lt;portSlug&gt;
+    /// always using -c http.sslBackend=openssl and --no-tags.
     /// If it is a local folder and <paramref name="fetchUpdates"/> is true, runs a non-destructive git fetch.
     /// </summary>
     public static async Task<string?> ResolveOrSyncAsync(
@@ -59,7 +139,7 @@ public static class GitSourceService
         var input = (hybridInput ?? "").Trim().Trim('"');
         if (string.IsNullOrWhiteSpace(input))
         {
-            log("[ERRO] Informe uma pasta local (C:\\...) ou URL Git (https://... / http://...).");
+            log("[ERROR] Provide a local folder path (C:\\...) or Git URL (https://... / http://...).");
             return null;
         }
 
@@ -74,34 +154,34 @@ public static class GitSourceService
             {
                 if (Directory.Exists(targetDir))
                     Directory.Delete(targetDir, recursive: true);
-                log($"[GIT] Clonando repositório {input} -> {targetDir}...");
+                log($"[GIT] Cloning {input} -> {targetDir}...");
                 var rc = await ProcessRunner.RunAsync(
                     git,
-                    $"-c http.sslBackend=openssl clone --depth 50 \"{input}\" \"{targetDir}\"",
+                    $"-c http.sslBackend=openssl clone --no-tags --depth 50 \"{input}\" \"{targetDir}\"",
                     Path.GetDirectoryName(targetDir)!,
                     log,
                     ct);
                 if (rc != 0)
                 {
-                    log($"[ERRO][GIT] git clone falhou (código {rc}). Verifique se o Git está instalado e a URL está correta.");
+                    log($"[ERROR][GIT] git clone failed (exit code {rc}). Check that Git is installed and the URL is valid.");
                     return null;
                 }
-                log("[OK][GIT] Repositório clonado com sucesso.");
+                log("[OK][GIT] Repository cloned into isolated source directory.");
                 return targetDir;
             }
             else
             {
-                log($"[GIT] Atualizando repositório em {targetDir}...");
+                log($"[GIT] Updating isolated source in {targetDir}...");
                 await ProcessRunner.RunAsync(git, $"-c http.sslBackend=openssl remote set-url origin \"{input}\"", targetDir, log, ct);
                 var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch origin --no-tags", targetDir, log, ct);
                 if (rc != 0)
                 {
-                    log($"[AVISO][GIT] git fetch retornou código {rc} (continuando com a cópia local existente).");
+                    log($"[WARN][GIT] git fetch returned exit code {rc} (continuing with existing local copy).");
                 }
                 else
                 {
                     await ProcessRunner.RunAsync(git, "merge --ff-only FETCH_HEAD", targetDir, log, ct);
-                    log("[OK][GIT] Repositório sincronizado.");
+                    log("[OK][GIT] Repository synchronized.");
                 }
                 return targetDir;
             }
@@ -110,18 +190,18 @@ public static class GitSourceService
         // Local directory mode
         if (!Directory.Exists(input))
         {
-            log($"[ERRO] Pasta local não encontrada: {input}");
+            log($"[ERROR] Local folder not found: {input}");
             return null;
         }
 
         if (fetchUpdates && Directory.Exists(Path.Combine(input, ".git")))
         {
-            log($"[GIT] Buscando atualizações remotas (git fetch --all --no-tags) em {input}...");
+            log($"[GIT] Fetching remote updates (git fetch --all --no-tags) in {input}...");
             var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch --all --no-tags", input, log, ct);
             if (rc == 0)
-                log("[OK][GIT] Fetch concluído (suas alterações locais foram preservadas; revise antes de fazer merge/rebase).");
+                log("[OK][GIT] Fetch completed (local changes preserved; review before merging/rebasing).");
             else
-                log($"[AVISO][GIT] git fetch retornou código {rc} (offline ou sem remote).");
+                log($"[WARN][GIT] git fetch returned exit code {rc} (offline or no remote).");
         }
 
         return input;

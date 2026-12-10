@@ -31,16 +31,34 @@ public sealed class AppConfig
 
     public string GameFolder { get; set; } = "";
     public string GameExe { get; set; } = "";
-    public string SelectedRunnerId { get; set; } = "nvidia";
+    public string SelectedRunnerId { get; set; } = "hivequeen-larp";
     /// <summary>Apply each runner's recommended settings when it starts (your own Launch Options win over them).</summary>
     public bool UseRecommended { get; set; } = true;
     public bool AutoUpdate { get; set; } = false;
 
-    /// <summary>Local hardened source repository for Darner.</summary>
+    /// <summary>Local hardened source repository for Darner (legacy config compatibility).</summary>
     public string DarnerSourceDir { get; set; } = @"C:\GTA 6 ORIGIN\Darner-HiveQueen";
 
-    /// <summary>Local hardened source repository for CNF-Larp.</summary>
+    /// <summary>Local hardened source repository or Git URL for HiveQueen-Larp.</summary>
     public string CnfSourceDir { get; set; } = @"C:\GTA 6 ORIGIN\HiveQueen-CNF-Fork";
+
+    /// <summary>Per-port source override (slug -> local folder path or Git URL).</summary>
+    public Dictionary<string, string> PortSourceOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Per-port installed Git revision / short commit hash (slug -> revision).</summary>
+    public Dictionary<string, string> PortInstalledRevisions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Per-port installed release tag or version label (slug -> tag).</summary>
+    public Dictionary<string, string> PortInstalledTags { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Shared Save Vault mode: "auto-sync" (safe backup + bidirectional copy) or "junction" (NTFS directory junction).</summary>
+    public string SharedSaveMode { get; set; } = "auto-sync";
+
+    /// <summary>Optional per-port save mode override (slug -> "auto", "auto-sync", "junction", or "isolated").</summary>
+    public Dictionary<string, string> PortSaveModes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Automatically sync saves with %LOCALAPPDATA%\HiveQueen\SharedSaves before and after launching any port.</summary>
+    public bool AutoSyncSavesOnLaunch { get; set; } = true;
 
     /// <summary>Transparent opt-in MFG Unlocker (legacy RTX 20/30 GPUs). Off by default.</summary>
     public bool CnfMfgOptInEnabled { get; set; } = false;
@@ -63,7 +81,7 @@ public sealed class AppConfig
     /// <summary>Frame Generation backend: "auto", "ngx" (Larp native), or "streamline".</summary>
     public string CnfFgBackend { get; set; } = "auto";
 
-    /// <summary>Launcher language code, including "fa" for Persian.</summary>
+    /// <summary>Launcher language code: "en" (English) or "pt" (Português BR).</summary>
     public string Language { get; set; } = "en";
 
     /// <summary>
