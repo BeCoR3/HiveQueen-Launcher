@@ -58,6 +58,24 @@ public static class SharedSaveService
     {
         Directory.CreateDirectory(VaultDir);
         Directory.CreateDirectory(BackupsDir);
+
+        // One-time read-only seed: if this user's isolated SharedSaves vault is completely empty
+        // and C:\GTA 6 ORIGIN\SharedSaves exists (read-only), import initial saves into this user's vault.
+        try
+        {
+            if (!Directory.EnumerateFiles(VaultDir, "*", SearchOption.AllDirectories).Any() &&
+                Directory.Exists(Paths.ReadOnlySeedSavesDir))
+            {
+                foreach (var srcFile in Directory.EnumerateFiles(Paths.ReadOnlySeedSavesDir, "*", SearchOption.AllDirectories))
+                {
+                    var rel = Path.GetRelativePath(Paths.ReadOnlySeedSavesDir, srcFile);
+                    var dst = Path.Combine(VaultDir, rel);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                    File.Copy(srcFile, dst, overwrite: false);
+                }
+            }
+        }
+        catch { /* ignore seed errors if inaccessible */ }
     }
 
     public static SaveSyncMode ParseMode(string? mode) => (mode ?? "").Trim().ToLowerInvariant() switch

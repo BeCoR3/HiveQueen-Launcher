@@ -49,29 +49,15 @@ public static class Paths
     }
 
     /// <summary>
-    /// Central Shared Save Vault: uses C:\GTA 6 ORIGIN\SharedSaves when C:\GTA 6 ORIGIN exists and is writable
-    /// (so saves are shared across ALL ports AND across multiple Windows user accounts on the same PC),
-    /// gracefully falling back to %LOCALAPPDATA%\HiveQueen\SharedSaves on standalone installations.
+    /// Central Shared Save Vault strictly contained inside the current Windows user's %LOCALAPPDATA%\HiveQueen\SharedSaves
+    /// so all ports share saves within that user while preventing any cross-user writable folder (malware containment).
     /// </summary>
-    public static string SharedSavesDir
-    {
-        get
-        {
-            var sharedOriginVault = Path.Combine(OriginRoot, "SharedSaves");
-            if (Directory.Exists(sharedOriginVault) && IsDirectoryWritable(sharedOriginVault))
-                return sharedOriginVault;
-            if (Directory.Exists(OriginRoot) && IsDirectoryWritable(OriginRoot))
-            {
-                try
-                {
-                    Directory.CreateDirectory(sharedOriginVault);
-                    if (IsDirectoryWritable(sharedOriginVault)) return sharedOriginVault;
-                }
-                catch { /* fall back to LocalAppData */ }
-            }
-            return Path.Combine(Root, "SharedSaves");
-        }
-    }
+    public static string SharedSavesDir => Path.Combine(Root, "SharedSaves");
+
+    /// <summary>
+    /// Optional read-only seed directory (C:\GTA 6 ORIGIN\SharedSaves) used once to populate an empty user vault.
+    /// </summary>
+    public static string ReadOnlySeedSavesDir => Path.Combine(OriginRoot, "SharedSaves");
 
     /// <summary>Timestamped safety backups created before overwriting save files.</summary>
     public static string SharedSavesBackupsDir => Path.Combine(Root, "SharedSavesBackups");

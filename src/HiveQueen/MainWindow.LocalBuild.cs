@@ -183,8 +183,10 @@ public partial class MainWindow
             return (1, defaultTargetDir);
         }
 
-        // Determine writable CARGO_TARGET_DIR so secondary/standard Windows accounts never hit Access Denied on target\.cargo-lock
+        // Determine writable CARGO_TARGET_DIR and CARGO_HOME so sandboxed standard Windows accounts
+        // never write outside %LOCALAPPDATA% and never hit Access Denied when C:\GTA 6 ORIGIN is Read-Only (RX).
         var effectiveTargetDir = ResolveWritableCargoTargetDir(repoDir, portSlug, log);
+        var effectiveCargoHome = ResolveWritableCargoHome(tc.CargoHome, log);
 
         // Auto-detect package name when building Cargo workspaces (e.g. larpcity/larp, larp-amd, vodka, JustCity)
         var effectivePackage = ResolveEffectiveCargoPackage(repoDir, packageName);
@@ -208,8 +210,8 @@ public partial class MainWindow
                 lines.Add($"set \"LIB={env.Lib};%LIB%\"");
                 lines.Add($"set \"INCLUDE={env.Include};%INCLUDE%\"");
             }
-            if (!string.IsNullOrWhiteSpace(tc.CargoHome))
-                lines.Add($"set \"CARGO_HOME={tc.CargoHome}\"");
+            if (!string.IsNullOrWhiteSpace(effectiveCargoHome))
+                lines.Add($"set \"CARGO_HOME={effectiveCargoHome}\"");
             if (!string.IsNullOrWhiteSpace(tc.RustupHome))
                 lines.Add($"set \"RUSTUP_HOME={tc.RustupHome}\"");
 
@@ -258,6 +260,40 @@ public partial class MainWindow
         }
 
         return (exitCode, effectiveTargetDir);
+    }
+
+    private static string? ResolveWritableCargoHome(string? detectedCargoHome, Action<string> log)
+    {
+        if (string.IsNullOrWhiteSpace(detectedCargoHome))
+            return null;
+
+        if (Paths.IsDirectoryWritable(detectedCargoHome))
+            return detectedCargoHome;
+
+        // Shared read-only Cargo cache (e.g. C:\GTA 6 ORIGIN\Tools\cargo with RX ACL for standard user):
+        // create an isolated writable CARGO_HOME inside %LOCALAPPDATA%\HiveQueen\CargoHome and seed registry\{cache,index} (~32 MB) once.
+        var userCargoHome = Path.Combine(Paths.Root, "CargoHome");
+        Directory.CreateDirectory(userCargoHome);
+
+        foreach (var sub in new[] { Path.Combine("registry", "cache"), Path.Combine("registry", "index"), "git" })
+        {
+            var srcDir = Path.Combine(detectedCargoHome, sub);
+            if (!Directory.Exists(srcDir)) continue;
+            var dstDir = Path.Combine(userCargoHome, sub);
+            foreach (var srcFile in Directory.EnumerateFiles(srcDir, "*", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(srcDir, srcFile);
+                var dstFile = Path.Combine(dstDir, rel);
+                if (!File.Exists(dstFile))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(dstFile)!);
+                    File.Copy(srcFile, dstFile, overwrite: false);
+                }
+            }
+        }
+
+        log($"[SANDBOX][CARGO] Cache base somente leitura; usando CARGO_HOME isolado deste usuário: {userCargoHome}");
+        return userCargoHome;
     }
 
     private static string ResolveWritableCargoTargetDir(string repoDir, string portSlug, Action<string> log)

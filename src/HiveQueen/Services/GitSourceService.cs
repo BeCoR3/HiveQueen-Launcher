@@ -239,15 +239,52 @@ public static class GitSourceService
                 log("[AVISO][GIT] Git não encontrado neste usuário; usando código-fonte local existente sem fetch.");
                 return input;
             }
+
+            // If the local source directory is read-only for this user (e.g. standard sandbox user reading C:\GTA 6 ORIGIN\HiveQueen-CNF-Fork),
+            // mirror it into this user's isolated %LOCALAPPDATA%\HiveQueen\Sources\<portKey> before running git fetch!
+            var fetchDir = input;
+            if (!Paths.IsDirectoryWritable(input) || !Paths.IsDirectoryWritable(Path.Combine(input, ".git")))
+            {
+                var isolatedCopy = ManagedSourceDir(portKey);
+                log($"[SANDBOX][GIT] Origem base ({input}) é somente leitura para contenção entre usuários. Sincronizando cópia isolada em {isolatedCopy}...");
+                MirrorRepoWithoutTarget(input, isolatedCopy);
+                fetchDir = isolatedCopy;
+            }
+
             var sslArgs = BuildGitSslArgs(git);
-            log($"[GIT] Fetching remote updates (git fetch --all --no-tags) in {input}...");
-            var rc = await ProcessRunner.RunAsync(git, $"{sslArgs} fetch --all --no-tags", input, log, ct);
+            log($"[GIT] Fetching remote updates (git fetch --all --no-tags) in {fetchDir}...");
+            var rc = await ProcessRunner.RunAsync(git, $"{sslArgs} fetch --all --no-tags", fetchDir, log, ct);
             if (rc == 0)
                 log("[OK][GIT] Fetch completed (local changes preserved; review before merging/rebasing).");
             else
                 log($"[WARN][GIT] git fetch returned exit code {rc} (offline or no remote).");
+            return fetchDir;
         }
 
         return input;
+    }
+
+    private static void MirrorRepoWithoutTarget(string sourceRepo, string destRepo)
+    {
+        Directory.CreateDirectory(destRepo);
+        foreach (var dir in Directory.EnumerateDirectories(sourceRepo, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(sourceRepo, dir);
+            var firstSeg = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+            if (string.Equals(firstSeg, "target", StringComparison.OrdinalIgnoreCase)) continue;
+            Directory.CreateDirectory(Path.Combine(destRepo, rel));
+        }
+        foreach (var file in Directory.EnumerateFiles(sourceRepo, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(sourceRepo, file);
+            var firstSeg = rel.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)[0];
+            if (string.Equals(firstSeg, "target", StringComparison.OrdinalIgnoreCase)) continue;
+            var dst = Path.Combine(destRepo, rel);
+            if (!File.Exists(dst) || File.GetLastWriteTimeUtc(file) > File.GetLastWriteTimeUtc(dst))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                File.Copy(file, dst, overwrite: true);
+            }
+        }
     }
 }
