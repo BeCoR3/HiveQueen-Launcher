@@ -5,8 +5,139 @@ using HiveQueen.Models;
 
 namespace HiveQueen.Services;
 
+public sealed record CargoToolchain(
+    string CargoExe,
+    string RustcExe,
+    string BinDir,
+    string? ToolchainBinDir,
+    string? CargoHome,
+    string? RustupHome);
+
 public sealed class DependencyService
 {
+    /// <summary>
+    /// Searches PATH for an executable without spawning cmd.exe or where.exe (zero exit-code 9009 risk).
+    /// </summary>
+    public static string? ResolveOnPath(string exeName)
+    {
+        if (string.IsNullOrWhiteSpace(exeName)) return null;
+        var fileName = exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exeName : exeName + ".exe";
+        var pathEnv = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var rawDir in pathEnv.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            try
+            {
+                var dir = rawDir.Trim().Trim('"');
+                if (dir.Length == 0) continue;
+                var full = Path.Combine(dir, fileName);
+                if (File.Exists(full)) return full;
+            }
+            catch { /* ignore malformed PATH entries */ }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Universal multi-user Cargo/Rust resolver: finds cargo.exe and rustc.exe across the current user's profile,
+    /// shared C:\GTA 6 ORIGIN\Tools\{cargo,rustup}, &lt;AppBaseDir&gt;\Tools\{cargo,rustup}, ProgramData, Program Files, and PATH.
+    /// Returns direct toolchain bin paths so builds succeed even in standard/offline secondary Windows accounts
+    /// where rustup was never initialized in %USERPROFILE%.
+    /// </summary>
+    public static CargoToolchain? FindCargoToolchain()
+    {
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var envCargoHome = Environment.GetEnvironmentVariable("CARGO_HOME");
+        var envRustupHome = Environment.GetEnvironmentVariable("RUSTUP_HOME");
+
+        var roots = new List<(string? CargoHome, string? RustupHome)>
+        {
+            (envCargoHome, envRustupHome),
+            (Path.Combine(userProfile, ".cargo"), Path.Combine(userProfile, ".rustup")),
+            (Path.Combine(Paths.OriginRoot, "Tools", "cargo"), Path.Combine(Paths.OriginRoot, "Tools", "rustup")),
+            (Path.Combine(AppContext.BaseDirectory, "Tools", "cargo"), Path.Combine(AppContext.BaseDirectory, "Tools", "rustup")),
+            (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "cargo"),
+             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "rustup"))
+        };
+
+        foreach (var (cargoHome, rustupHome) in roots)
+        {
+            if (string.IsNullOrWhiteSpace(cargoHome)) continue;
+            var binDir = Path.Combine(cargoHome, "bin");
+            var proxyCargo = Path.Combine(binDir, "cargo.exe");
+            var proxyRustc = Path.Combine(binDir, "rustc.exe");
+
+            string? tcBin = FindDirectToolchainBin(rustupHome);
+            var directCargo = tcBin != null ? Path.Combine(tcBin, "cargo.exe") : null;
+            var directRustc = tcBin != null ? Path.Combine(tcBin, "rustc.exe") : null;
+
+            // Prefer direct toolchain binary when using shared/portable rustup so rustup proxy never fails on missing default!
+            if (directCargo != null && File.Exists(directCargo) && directRustc != null && File.Exists(directRustc))
+            {
+                var effectiveBin = Directory.Exists(binDir) ? binDir : tcBin!;
+                return new CargoToolchain(
+                    CargoExe: File.Exists(proxyCargo) && Directory.Exists(rustupHome) ? directCargo : directCargo,
+                    RustcExe: directRustc,
+                    BinDir: effectiveBin,
+                    ToolchainBinDir: tcBin,
+                    CargoHome: Directory.Exists(cargoHome) ? cargoHome : null,
+                    RustupHome: !string.IsNullOrWhiteSpace(rustupHome) && Directory.Exists(rustupHome) ? rustupHome : null);
+            }
+
+            if (File.Exists(proxyCargo) && File.Exists(proxyRustc))
+            {
+                return new CargoToolchain(
+                    CargoExe: proxyCargo,
+                    RustcExe: proxyRustc,
+                    BinDir: binDir,
+                    ToolchainBinDir: tcBin,
+                    CargoHome: cargoHome,
+                    RustupHome: !string.IsNullOrWhiteSpace(rustupHome) && Directory.Exists(rustupHome) ? rustupHome : null);
+            }
+        }
+
+        // Standalone / Program Files / PATH fallback
+        string[] standaloneDirs =
+        [
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Rust", "bin"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Rust stable MSVC 64-bit", "bin")
+        ];
+        foreach (var dir in standaloneDirs)
+        {
+            var c = Path.Combine(dir, "cargo.exe");
+            var r = Path.Combine(dir, "rustc.exe");
+            if (File.Exists(c) && File.Exists(r))
+                return new CargoToolchain(c, r, dir, dir, null, null);
+        }
+
+        var pathCargo = ResolveOnPath("cargo.exe");
+        if (pathCargo != null)
+        {
+            var dir = Path.GetDirectoryName(pathCargo)!;
+            var pathRustc = ResolveOnPath("rustc.exe") ?? Path.Combine(dir, "rustc.exe");
+            return new CargoToolchain(pathCargo, pathRustc, dir, null, null, null);
+        }
+
+        return null;
+    }
+
+    private static string? FindDirectToolchainBin(string? rustupHome)
+    {
+        if (string.IsNullOrWhiteSpace(rustupHome)) return null;
+        var toolchainsDir = Path.Combine(rustupHome, "toolchains");
+        if (!Directory.Exists(toolchainsDir)) return null;
+        try
+        {
+            return Directory.EnumerateDirectories(toolchainsDir)
+                .OrderByDescending(d => d.Contains("msvc", StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase)
+                .Select(d => Path.Combine(d, "bin"))
+                .FirstOrDefault(b => File.Exists(Path.Combine(b, "cargo.exe")) && File.Exists(Path.Combine(b, "rustc.exe")));
+        }
+        catch
+        {
+            return null;
+        }
+    }
     /// <summary>
     /// Programs installed by winget change PATH in the registry, but not in this running process.
     /// Reload it so newly installed tools (git, cargo) can be found without restarting.
@@ -35,6 +166,16 @@ public sealed class DependencyService
 
     public static async Task<bool> IsCommandAvailableAsync(string command, CancellationToken ct = default)
     {
+        if (string.Equals(command, "git", StringComparison.OrdinalIgnoreCase))
+            return GitSourceService.FindGitExe() != null;
+        if (string.Equals(command, "cargo", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(command, "rustc", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(command, "rustup", StringComparison.OrdinalIgnoreCase))
+            return FindCargoToolchain() != null;
+
+        if (ResolveOnPath(command) != null)
+            return true;
+
         var code = await ProcessRunner.RunAsync("where.exe", command, null, _ => { }, ct);
         return code == 0;
     }

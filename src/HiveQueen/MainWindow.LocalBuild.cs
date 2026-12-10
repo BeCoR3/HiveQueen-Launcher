@@ -50,7 +50,7 @@ public partial class MainWindow
 
             _cnfNote = $"Compilando {repoDir} (cargo build --release -p larp)...";
             UpdateCnfState();
-            var code = await RunCargoReleaseBuildAsync(repoDir, "larp", CnfLog);
+            var (code, targetDir) = await RunCargoReleaseBuildAsync(repoDir, Paths.HiveQueenLarpSlug, "larp", CnfLog);
             if (code != 0)
             {
                 _cnfNote = $"Falha na compilação (código {code}).";
@@ -58,7 +58,7 @@ public partial class MainWindow
                 return;
             }
 
-            var builtExe = Path.Combine(repoDir, "target", "release", "larp.exe");
+            var builtExe = Path.Combine(targetDir, "release", "larp.exe");
             if (!File.Exists(builtExe))
             {
                 _cnfNote = "larp.exe não encontrado após o build.";
@@ -69,7 +69,9 @@ public partial class MainWindow
             var destExe = Path.Combine(CnfFolderPath, "larp.exe");
             File.Copy(builtExe, destExe, overwrite: true);
 
-            var shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
+            var shaderSrc = Path.Combine(targetDir, "shader-replace");
+            if (!Directory.Exists(shaderSrc))
+                shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
             var shaderDst = Path.Combine(CnfFolderPath, "shader-replace");
             if (Directory.Exists(shaderSrc))
                 CopyDirectoryRecursive(shaderSrc, shaderDst);
@@ -151,35 +153,209 @@ public partial class MainWindow
         }
     }
 
-    private static async Task<int> RunCargoReleaseBuildAsync(string repoDir, string packageName, Action<string> log)
+    /// <summary>
+    /// Universal multi-user Cargo release builder:
+    /// - Resolves cargo.exe/rustc.exe across current user, C:\GTA 6 ORIGIN\Tools, ProgramData, Program Files, and PATH (eliminates exit code 9009).
+    /// - Uses a per-user writable CARGO_TARGET_DIR fallback if &lt;repoDir&gt;\target is locked or owned by another Windows account.
+    /// - Automatically retries with --offline if network crate check fails while offline and Cargo.lock + crate cache exist.
+    /// </summary>
+    private static async Task<(int ExitCode, string TargetDir)> RunCargoReleaseBuildAsync(
+        string repoDir,
+        string portSlug,
+        string packageName,
+        Action<string> log)
     {
+        var defaultTargetDir = Path.Combine(repoDir, "target");
+        var tc = DependencyService.FindCargoToolchain();
+        if (tc == null || !File.Exists(tc.CargoExe))
+        {
+            // Fallback: if a pre-built release binary already exists in repoDir\target\release, allow offline deployment!
+            var prebuiltRelease = Path.Combine(defaultTargetDir, "release");
+            var prebuiltExe = SelectBuiltRunnerExe(prebuiltRelease, portSlug, packageName);
+            if (prebuiltExe != null && File.Exists(prebuiltExe))
+            {
+                log($"[OFFLINE] Compilador Rust (cargo.exe) não instalado neste usuário, mas binário já compilado encontrado em: {prebuiltExe}");
+                return (0, defaultTargetDir);
+            }
+
+            log("[ERRO] Compilador Rust (cargo.exe) não encontrado neste usuário ou em C:\\GTA 6 ORIGIN\\Tools.");
+            log("[DICA] Para jogar sem instalar Rust, clique em 'Verificar Release (Notas)' para baixar o .zip pré-compilado oficial, ou instale Rust (https://rustup.rs).");
+            return (1, defaultTargetDir);
+        }
+
+        // Determine writable CARGO_TARGET_DIR so secondary/standard Windows accounts never hit Access Denied on target\.cargo-lock
+        var effectiveTargetDir = ResolveWritableCargoTargetDir(repoDir, portSlug, log);
+
+        // Auto-detect package name when building Cargo workspaces (e.g. larpcity/larp, larp-amd, vodka, JustCity)
+        var effectivePackage = ResolveEffectiveCargoPackage(repoDir, packageName);
+
         var vcvars = await DependencyService.FindVcvars64Async(CancellationToken.None);
         var manualEnv = vcvars == null ? DependencyService.FindMsvcEnvironment() : null;
-        var safeTag = string.IsNullOrWhiteSpace(packageName) ? "port" : packageName;
-        var buildScript = Path.Combine(Path.GetTempPath(), $"HiveQueen-build-{safeTag}.cmd");
-        var lines = new List<string> { "@echo off", "chcp 65001 >NUL" };
-        if (vcvars != null)
-        {
-            lines.Add("set \"VSCMD_SKIP_SENDTELEMETRY=1\"");
-            lines.Add($"call \"{vcvars}\" >NUL 2>&1");
-        }
-        if (manualEnv is { } env)
-        {
-            lines.Add($"set \"LIB={env.Lib};%LIB%\"");
-            lines.Add($"set \"INCLUDE={env.Include};%INCLUDE%\"");
-        }
-        lines.Add("set \"HQ_CARGO_BIN=%USERPROFILE%\\.cargo\\bin\"");
-        lines.Add("if defined CARGO_HOME set \"HQ_CARGO_BIN=%CARGO_HOME%\\bin\"");
-        lines.Add("if exist \"%HQ_CARGO_BIN%\\rustup.exe\" set \"PATH=%HQ_CARGO_BIN%;%PATH%\"");
-        var cargoCmd = string.IsNullOrWhiteSpace(packageName)
-            ? "cargo build --release"
-            : $"cargo build --release -p {packageName}";
-        lines.Add(cargoCmd);
-        lines.Add("exit /b %ERRORLEVEL%");
-        await File.WriteAllLinesAsync(buildScript, lines, new UTF8Encoding(false));
+        var safeSlug = Paths.SanitizeSlug(portSlug);
+        var hasLockfile = File.Exists(Path.Combine(repoDir, "Cargo.lock"));
 
-        log($"> {cargoCmd}  (cwd: {repoDir})");
-        return await ProcessRunner.RunAsync("cmd.exe", $"/d /c \"\"{buildScript}\"\"", repoDir, log);
+        async Task<(int Code, bool NetworkError)> RunOnceAsync(bool offlineFlag)
+        {
+            var buildScript = Path.Combine(Path.GetTempPath(), $"HiveQueen-build-{safeSlug}-{(offlineFlag ? "offline" : "std")}.cmd");
+            var lines = new List<string> { "@echo off", "chcp 65001 >NUL" };
+            if (vcvars != null)
+            {
+                lines.Add("set \"VSCMD_SKIP_SENDTELEMETRY=1\"");
+                lines.Add($"call \"{vcvars}\" >NUL 2>&1");
+            }
+            if (manualEnv is { } env)
+            {
+                lines.Add($"set \"LIB={env.Lib};%LIB%\"");
+                lines.Add($"set \"INCLUDE={env.Include};%INCLUDE%\"");
+            }
+            if (!string.IsNullOrWhiteSpace(tc.CargoHome))
+                lines.Add($"set \"CARGO_HOME={tc.CargoHome}\"");
+            if (!string.IsNullOrWhiteSpace(tc.RustupHome))
+                lines.Add($"set \"RUSTUP_HOME={tc.RustupHome}\"");
+
+            lines.Add($"set \"CARGO_TARGET_DIR={effectiveTargetDir}\"");
+            lines.Add($"set \"RUSTC={tc.RustcExe}\"");
+
+            var extraPath = !string.IsNullOrWhiteSpace(tc.ToolchainBinDir)
+                ? $"{tc.ToolchainBinDir};{tc.BinDir}"
+                : tc.BinDir;
+            lines.Add($"set \"PATH={extraPath};%PATH%\"");
+
+            var pkgArg = string.IsNullOrWhiteSpace(effectivePackage) ? "" : $" -p {effectivePackage}";
+            var offArg = offlineFlag ? " --offline" : "";
+            var cargoArgs = $"build --release{pkgArg}{offArg}";
+            lines.Add($"\"{tc.CargoExe}\" {cargoArgs}");
+            lines.Add("exit /b %ERRORLEVEL%");
+            await File.WriteAllLinesAsync(buildScript, lines, new UTF8Encoding(false));
+
+            log($"> \"{tc.CargoExe}\" {cargoArgs}");
+            log($"  (cwd: {repoDir} | target: {effectiveTargetDir})");
+
+            var netErr = false;
+            void CaptureLine(string line)
+            {
+                if (line.Contains("failed to download", StringComparison.OrdinalIgnoreCase) ||
+                    line.Contains("Could not resolve host", StringComparison.OrdinalIgnoreCase) ||
+                    line.Contains("failed to query replaced source", StringComparison.OrdinalIgnoreCase) ||
+                    line.Contains("spurious network error", StringComparison.OrdinalIgnoreCase) ||
+                    line.Contains("failed to fetch `https://github.com/rust-lang/crates.io-index`", StringComparison.OrdinalIgnoreCase))
+                {
+                    netErr = true;
+                }
+                log(line);
+            }
+
+            var comspec = Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe";
+            var rc = await ProcessRunner.RunAsync(comspec, $"/d /c \"\"{buildScript}\"\"", repoDir, CaptureLine);
+            return (rc, netErr);
+        }
+
+        var (exitCode, sawNetworkError) = await RunOnceAsync(offlineFlag: false);
+        if (exitCode != 0 && sawNetworkError && hasLockfile)
+        {
+            log("[OFFLINE] Sem acesso à rede durante verificação do Cargo; tentando novamente em modo 100% offline (--offline)...");
+            (exitCode, _) = await RunOnceAsync(offlineFlag: true);
+        }
+
+        return (exitCode, effectiveTargetDir);
+    }
+
+    private static string ResolveWritableCargoTargetDir(string repoDir, string portSlug, Action<string> log)
+    {
+        var repoTarget = Path.Combine(repoDir, "target");
+        try
+        {
+            if (!Directory.Exists(repoTarget))
+            {
+                if (Paths.IsDirectoryWritable(repoDir))
+                {
+                    Directory.CreateDirectory(repoTarget);
+                    return repoTarget;
+                }
+            }
+            else if (Paths.IsDirectoryWritable(repoTarget))
+            {
+                var lockFile = Path.Combine(repoTarget, ".cargo-lock");
+                if (!File.Exists(lockFile) || CanOpenForWrite(lockFile))
+                    return repoTarget;
+            }
+        }
+        catch { /* fall back to per-user CargoTarget */ }
+
+        var userTarget = Path.Combine(Paths.Root, "CargoTarget", Paths.SanitizeSlug(portSlug));
+        Directory.CreateDirectory(userTarget);
+        log($"[TARGET ISOLADO] Usando pasta de build gravável deste usuário: {userTarget}");
+        return userTarget;
+    }
+
+    private static bool CanOpenForWrite(string filePath)
+    {
+        try
+        {
+            using var fs = new FileStream(filePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.ReadWrite);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string ResolveEffectiveCargoPackage(string repoDir, string requestedPackage)
+    {
+        if (!string.IsNullOrWhiteSpace(requestedPackage))
+            return requestedPackage;
+
+        // If the repo has crates\larp\Cargo.toml (LarpCity / larp-amd / vodka / JustCity workspace layout),
+        // targeting "-p larp" builds only the runner binary instead of optional dev/CI tools that may fail.
+        if (File.Exists(Path.Combine(repoDir, "crates", "larp", "Cargo.toml")))
+            return "larp";
+
+        return "";
+    }
+
+    internal static string? SelectBuiltRunnerExe(string releaseDir, string portSlug, string? preferredPackage = null)
+    {
+        if (string.IsNullOrWhiteSpace(releaseDir) || !Directory.Exists(releaseDir))
+            return null;
+
+        var candidates = Directory.EnumerateFiles(releaseDir, "*.exe", SearchOption.TopDirectoryOnly)
+            .Where(f =>
+            {
+                var n = Path.GetFileNameWithoutExtension(f);
+                return !n.StartsWith("build-script", StringComparison.OrdinalIgnoreCase)
+                    && !n.Equals("xtask", StringComparison.OrdinalIgnoreCase)
+                    && !n.Equals("queue-report", StringComparison.OrdinalIgnoreCase)
+                    && !n.StartsWith("test", StringComparison.OrdinalIgnoreCase)
+                    && !n.StartsWith("bench", StringComparison.OrdinalIgnoreCase);
+            })
+            .ToList();
+
+        if (candidates.Count == 0) return null;
+
+        var cleanSlug = Paths.SanitizeSlug(portSlug).Replace("-", "");
+        string[] priorityNames =
+        [
+            preferredPackage ?? "",
+            portSlug,
+            cleanSlug,
+            "larp",
+            "minixs",
+            "vodka",
+            "victory",
+            "justcity"
+        ];
+
+        foreach (var prio in priorityNames.Where(s => !string.IsNullOrWhiteSpace(s)))
+        {
+            var exact = candidates.FirstOrDefault(f =>
+                string.Equals(Path.GetFileNameWithoutExtension(f).Replace("-", ""), prio.Replace("-", ""), StringComparison.OrdinalIgnoreCase));
+            if (exact != null) return exact;
+        }
+
+        return candidates
+            .OrderByDescending(f => new FileInfo(f).Length)
+            .FirstOrDefault();
     }
 
     private static void CopyDirectoryRecursive(string srcDir, string dstDir)

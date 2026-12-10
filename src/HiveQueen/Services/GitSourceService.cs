@@ -27,16 +27,47 @@ public static class GitSourceService
         var candidates = new[]
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "MinGit", "cmd", "git.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Git", "cmd", "git.exe"),
+            Path.Combine(Paths.OriginRoot, "Tools", "MinGit", "cmd", "git.exe"),
+            Path.Combine(Paths.OriginRoot, "Tools", "Git", "cmd", "git.exe"),
+            Path.Combine(AppContext.BaseDirectory, "Tools", "MinGit", "cmd", "git.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Git", "cmd", "git.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Git", "cmd", "git.exe"),
-            "git.exe"
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Git", "cmd", "git.exe")
         };
         foreach (var c in candidates)
         {
-            if (c == "git.exe") return c;
             if (File.Exists(c)) return c;
         }
-        return "git.exe";
+        return DependencyService.ResolveOnPath("git.exe");
+    }
+
+    /// <summary>
+    /// Builds safe Git TLS arguments (-c http.sslBackend=openssl plus explicit ca-bundle.crt path when running
+    /// from portable/shared MinGit across different Windows user accounts).
+    /// </summary>
+    public static string BuildGitSslArgs(string gitExePath)
+    {
+        try
+        {
+            var cmdDir = Path.GetDirectoryName(gitExePath);
+            var gitRoot = cmdDir != null ? Directory.GetParent(cmdDir)?.FullName : null;
+            if (!string.IsNullOrWhiteSpace(gitRoot))
+            {
+                string[] caBundles =
+                [
+                    Path.Combine(gitRoot, "mingw64", "etc", "ssl", "certs", "ca-bundle.crt"),
+                    Path.Combine(gitRoot, "mingw64", "ssl", "certs", "ca-bundle.crt"),
+                    Path.Combine(gitRoot, "usr", "ssl", "certs", "ca-bundle.crt")
+                ];
+                foreach (var ca in caBundles)
+                {
+                    if (File.Exists(ca))
+                        return $"-c http.sslBackend=openssl -c \"http.sslCAInfo={ca.Replace('\\', '/')}\"";
+                }
+            }
+        }
+        catch { /* fall back to default openssl flag */ }
+        return "-c http.sslBackend=openssl";
     }
 
     /// <summary>
@@ -113,7 +144,8 @@ public static class GitSourceService
             return null;
         try
         {
-            var git = FindGitExe() ?? "git.exe";
+            var git = FindGitExe();
+            if (git == null) return null;
             var rev = (await ProcessRunner.RunAndCaptureAsync(git, "rev-parse --short HEAD", repoDir)).Trim();
             return rev.Length >= 7 && rev.Length <= 40 ? rev : null;
         }
@@ -143,10 +175,16 @@ public static class GitSourceService
             return null;
         }
 
-        var git = FindGitExe() ?? "git.exe";
+        var git = FindGitExe();
 
         if (IsGitUrl(input))
         {
+            if (git == null)
+            {
+                log("[ERRO][GIT] Git não encontrado neste usuário/sistema. Instale Git for Windows ou use uma pasta local.");
+                return null;
+            }
+            var sslArgs = BuildGitSslArgs(git);
             var targetDir = ManagedSourceDir(portKey);
             Directory.CreateDirectory(Path.GetDirectoryName(targetDir)!);
 
@@ -157,13 +195,13 @@ public static class GitSourceService
                 log($"[GIT] Cloning {input} -> {targetDir}...");
                 var rc = await ProcessRunner.RunAsync(
                     git,
-                    $"-c http.sslBackend=openssl clone --no-tags --depth 50 \"{input}\" \"{targetDir}\"",
+                    $"{sslArgs} clone --no-tags --depth 50 \"{input}\" \"{targetDir}\"",
                     Path.GetDirectoryName(targetDir)!,
                     log,
                     ct);
                 if (rc != 0)
                 {
-                    log($"[ERROR][GIT] git clone failed (exit code {rc}). Check that Git is installed and the URL is valid.");
+                    log($"[ERROR][GIT] git clone failed (exit code {rc}). Check internet connection and URL.");
                     return null;
                 }
                 log("[OK][GIT] Repository cloned into isolated source directory.");
@@ -172,8 +210,8 @@ public static class GitSourceService
             else
             {
                 log($"[GIT] Updating isolated source in {targetDir}...");
-                await ProcessRunner.RunAsync(git, $"-c http.sslBackend=openssl remote set-url origin \"{input}\"", targetDir, log, ct);
-                var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch origin --no-tags", targetDir, log, ct);
+                await ProcessRunner.RunAsync(git, $"{sslArgs} remote set-url origin \"{input}\"", targetDir, log, ct);
+                var rc = await ProcessRunner.RunAsync(git, $"{sslArgs} fetch origin --no-tags", targetDir, log, ct);
                 if (rc != 0)
                 {
                     log($"[WARN][GIT] git fetch returned exit code {rc} (continuing with existing local copy).");
@@ -196,8 +234,14 @@ public static class GitSourceService
 
         if (fetchUpdates && Directory.Exists(Path.Combine(input, ".git")))
         {
+            if (git == null)
+            {
+                log("[AVISO][GIT] Git não encontrado neste usuário; usando código-fonte local existente sem fetch.");
+                return input;
+            }
+            var sslArgs = BuildGitSslArgs(git);
             log($"[GIT] Fetching remote updates (git fetch --all --no-tags) in {input}...");
-            var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch --all --no-tags", input, log, ct);
+            var rc = await ProcessRunner.RunAsync(git, $"{sslArgs} fetch --all --no-tags", input, log, ct);
             if (rc == 0)
                 log("[OK][GIT] Fetch completed (local changes preserved; review before merging/rebasing).");
             else

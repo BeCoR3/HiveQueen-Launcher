@@ -178,9 +178,12 @@ public sealed class RunnerService
             var local = await GetHeadAsync(SourceDir(p), cts.Token, full: true);
             if (local == "") return UpdateStatus.Unknown;
 
+            var git = GitSourceService.FindGitExe();
+            if (git == null) return UpdateStatus.Unknown;
+            var ssl = GitSourceService.BuildGitSslArgs(git);
             var lines = new List<string>();
             var code = await ProcessRunner.RunAsync(
-                "git", $"ls-remote \"{p.GitUrl}\" HEAD", null,
+                git, $"{ssl} ls-remote \"{p.GitUrl}\" HEAD", null,
                 s => { lock (lines) lines.Add(s); }, cts.Token);
             if (code != 0) return UpdateStatus.Unknown;
 
@@ -212,9 +215,12 @@ public sealed class RunnerService
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(15));
 
+            var git = GitSourceService.FindGitExe();
+            if (git == null) return IsInstalled(p) ? RunnerHealthState.UpToDate : RunnerHealthState.NotInstalled;
+            var ssl = GitSourceService.BuildGitSslArgs(git);
             var lines = new List<string>();
             var code = await ProcessRunner.RunAsync(
-                "git", $"ls-remote \"{p.GitUrl}\" HEAD", null,
+                git, $"{ssl} ls-remote \"{p.GitUrl}\" HEAD", null,
                 s => { lock (lines) lines.Add(s); }, cts.Token);
 
             if (code != 0)
@@ -272,21 +278,29 @@ public sealed class RunnerService
 
         var dir = SourceDir(p);
         var before = "";
+        var git = GitSourceService.FindGitExe();
+        if (git == null)
+        {
+            log("[!!] Git was not found on this user/system.");
+            return false;
+        }
+        var ssl = GitSourceService.BuildGitSslArgs(git);
+
         if (HasSource(p))
         {
             before = await GetHeadAsync(dir, ct, full: true);
             log(reviewStep ? "=== Updating source (download only, nothing is built) ===" : "=== Updating source ===");
             // Fetch then reset hard so diverging/rebased upstream branches never block the update.
             // Runner source dirs are never modified by the launcher, so discarding local state is safe.
-            if (await ProcessRunner.RunAsync("git", "fetch --prune origin", dir, log, ct) != 0)
+            if (await ProcessRunner.RunAsync(git, $"{ssl} fetch --prune --no-tags origin", dir, log, ct) != 0)
             {
                 log("[!!] git fetch failed.");
                 return false;
             }
             // Determine the upstream tracking branch (e.g. origin/main or origin/master)
-            var trackResult = await ProcessRunner.RunAndCaptureAsync("git", "rev-parse --abbrev-ref --symbolic-full-name @{u}", dir, ct);
+            var trackResult = await ProcessRunner.RunAndCaptureAsync(git, "rev-parse --abbrev-ref --symbolic-full-name @{u}", dir, ct);
             var upstream = string.IsNullOrWhiteSpace(trackResult) ? "origin/HEAD" : trackResult.Trim();
-            if (await ProcessRunner.RunAsync("git", $"reset --hard {upstream}", dir, log, ct) != 0)
+            if (await ProcessRunner.RunAsync(git, $"reset --hard {upstream}", dir, log, ct) != 0)
             {
                 log("[!!] git reset failed.");
                 return false;
@@ -297,7 +311,7 @@ public sealed class RunnerService
             log(reviewStep ? "=== Downloading source (nothing is built) ===" : "=== Downloading source ===");
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);   // leftover from a failed clone
             Directory.CreateDirectory(Path.GetDirectoryName(dir)!);
-            if (await ProcessRunner.RunAsync("git", $"clone --depth 1 \"{p.GitUrl}\" \"{dir}\"", null, log, ct) != 0)
+            if (await ProcessRunner.RunAsync(git, $"{ssl} clone --no-tags --depth 1 \"{p.GitUrl}\" \"{dir}\"", null, log, ct) != 0)
             {
                 log("[!!] git clone failed.");
                 log("If it says the repository was not found, the runner may have been deleted or the URL is wrong " +
@@ -322,10 +336,10 @@ public sealed class RunnerService
             var shortBefore = before.Length > 7 ? before[..7] : before;
             log($"[ok] Source updated {shortBefore} -> {shortAfter}.{notBuilt} New commits:");
             var commits = await ProcessRunner.RunAndCaptureAsync(
-                "git", $"log --oneline --no-decorate -n 30 {before}..{after}", dir, ct);
+                git, $"log --oneline --no-decorate -n 30 {before}..{after}", dir, ct);
             foreach (var line in commits.Split('\n', StringSplitOptions.RemoveEmptyEntries))
                 log("    " + line.TrimEnd());
-            var stat = await ProcessRunner.RunAndCaptureAsync("git", $"diff --shortstat {before} {after}", dir, ct);
+            var stat = await ProcessRunner.RunAndCaptureAsync(git, $"diff --shortstat {before} {after}", dir, ct);
             if (!string.IsNullOrWhiteSpace(stat)) log("   " + stat.Trim());
         }
 
@@ -410,11 +424,24 @@ public sealed class RunnerService
                 lines.Add($"set \"LIB={env.Lib};%LIB%\"");
                 lines.Add($"set \"INCLUDE={env.Include};%INCLUDE%\"");
             }
-            // The build commands use "rustup" and "cargo +toolchain", which only rustup's proxies understand. Put
-            // rustup's bin folder first so another cargo on PATH (Chocolatey, MSYS2, a standalone Rust) is not used.
-            lines.Add("set \"AL_CARGO_BIN=%USERPROFILE%\\.cargo\\bin\"");
-            lines.Add("if defined CARGO_HOME set \"AL_CARGO_BIN=%CARGO_HOME%\\bin\"");
-            lines.Add("if exist \"%AL_CARGO_BIN%\\rustup.exe\" set \"PATH=%AL_CARGO_BIN%;%PATH%\"");
+            var tc = DependencyService.FindCargoToolchain();
+            if (tc != null)
+            {
+                if (!string.IsNullOrWhiteSpace(tc.CargoHome))
+                    lines.Add($"set \"CARGO_HOME={tc.CargoHome}\"");
+                if (!string.IsNullOrWhiteSpace(tc.RustupHome))
+                    lines.Add($"set \"RUSTUP_HOME={tc.RustupHome}\"");
+                var extraPath = !string.IsNullOrWhiteSpace(tc.ToolchainBinDir)
+                    ? $"{tc.ToolchainBinDir};{tc.BinDir}"
+                    : tc.BinDir;
+                lines.Add($"set \"PATH={extraPath};%PATH%\"");
+            }
+            else
+            {
+                lines.Add("set \"AL_CARGO_BIN=%USERPROFILE%\\.cargo\\bin\"");
+                lines.Add("if defined CARGO_HOME set \"AL_CARGO_BIN=%CARGO_HOME%\\bin\"");
+                lines.Add("if exist \"%AL_CARGO_BIN%\\rustup.exe\" set \"PATH=%AL_CARGO_BIN%;%PATH%\"");
+            }
             lines.Add(command);
             lines.Add("exit /b %ERRORLEVEL%");
             await File.WriteAllLinesAsync(buildScript, lines, new System.Text.UTF8Encoding(false), ct);
@@ -471,9 +498,11 @@ public sealed class RunnerService
 
     private static async Task<string> GetHeadAsync(string dir, CancellationToken ct, bool full = false)
     {
+        var git = GitSourceService.FindGitExe();
+        if (git == null) return "";
         var lines = new List<string>();
         var code = await ProcessRunner.RunAsync(
-            "git", full ? "rev-parse HEAD" : "rev-parse --short HEAD", dir, s => { lock (lines) lines.Add(s); }, ct);
+            git, full ? "rev-parse HEAD" : "rev-parse --short HEAD", dir, s => { lock (lines) lines.Add(s); }, ct);
 
         lock (lines) return code == 0 ? (lines.FirstOrDefault()?.Trim() ?? "") : "";
     }

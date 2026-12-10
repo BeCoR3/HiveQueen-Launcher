@@ -83,21 +83,32 @@ public static class OfficialComponentsService
         Directory.CreateDirectory(tempDir);
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("HiveQueenLauncher/2.0");
-
-            // 1. Download official nvngx_dlss.dll from NVIDIA/DLSS
-            log("[DLSS] Baixando nvngx_dlss.dll oficial de github.com/NVIDIA/DLSS...");
+            // 1. Install official nvngx_dlss.dll (local Authenticode-verified cache first for offline users, else NVIDIA/DLSS GitHub)
             var tmpDlss = Path.Combine(tempDir, "nvngx_dlss.dll");
-            await using (var s = await http.GetStreamAsync(DlssOfficialUrl, ct))
-            await using (var fs = File.Create(tmpDlss))
-                await s.CopyToAsync(fs, ct);
+            var cachedDlss = Path.Combine(Paths.SharedToolsDir, "OfficialComponents", "dlss", "nvngx_dlss.dll");
+            var downloadedDlss = false;
+            try
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(45) };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("HiveQueenLauncher/2.1");
+                log("[DLSS] Baixando nvngx_dlss.dll oficial de github.com/NVIDIA/DLSS...");
+                await using (var s = await http.GetStreamAsync(DlssOfficialUrl, ct))
+                await using (var fs = File.Create(tmpDlss))
+                    await s.CopyToAsync(fs, ct);
+                downloadedDlss = true;
+            }
+            catch (Exception ex) when (File.Exists(cachedDlss))
+            {
+                log($"[OFFLINE][DLSS] Sem conexão ({ex.GetType().Name}); usando cache local assinado: {cachedDlss}");
+                File.Copy(cachedDlss, tmpDlss, overwrite: true);
+                downloadedDlss = true;
+            }
 
-            if (!VerifyNvidiaOrWhql(tmpDlss, log)) return false;
+            if (!downloadedDlss || !VerifyNvidiaOrWhql(tmpDlss, log)) return false;
             File.Copy(tmpDlss, Path.Combine(dlssDir, "nvngx_dlss.dll"), overwrite: true);
             log($"[OK] Instalado: {Path.Combine(dlssDir, "nvngx_dlss.dll")}");
 
-            // 2. Copy official nvngx_dlssg.dll from local NVIDIA DriverStore (WHQL)
+            // 2. Copy official nvngx_dlssg.dll from local NVIDIA DriverStore (WHQL) or local signed cache
             var driverStore = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "DriverStore", "FileRepository");
             string? foundDlssG = null;
             if (Directory.Exists(driverStore))
@@ -108,6 +119,9 @@ public static class OfficialComponentsService
                     if (File.Exists(cand)) { foundDlssG = cand; break; }
                 }
             }
+            var cachedDlssG = Path.Combine(Paths.SharedToolsDir, "OfficialComponents", "dlss", "nvngx_dlssg.dll");
+            if (foundDlssG == null && File.Exists(cachedDlssG))
+                foundDlssG = cachedDlssG;
             if (foundDlssG != null)
             {
                 var tmpG = Path.Combine(tempDir, "nvngx_dlssg.dll");
@@ -148,40 +162,66 @@ public static class OfficialComponentsService
         Directory.CreateDirectory(tempDir);
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("HiveQueenLauncher/2.0");
+            var cachedSlDir = Path.Combine(Paths.SharedToolsDir, "OfficialComponents", "streamline");
+            var hasFullLocalCache = Directory.Exists(cachedSlDir) &&
+                                    StreamlineDlls.All(d => File.Exists(Path.Combine(cachedSlDir, d)));
 
-            log("[STREAMLINE] Consultando última release x64 oficial em NVIDIAGameWorks/Streamline...");
-            var json = await http.GetStringAsync(StreamlineApiUrl, ct);
-            using var doc = JsonDocument.Parse(json);
-            string? downloadUrl = null;
-            string? assetName = null;
-            foreach (var asset in doc.RootElement.GetProperty("assets").EnumerateArray())
+            string? zipPath = null;
+            try
             {
-                var name = asset.GetProperty("name").GetString() ?? "";
-                if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
-                    !name.Contains("aarch64", StringComparison.OrdinalIgnoreCase) &&
-                    !name.Contains("arm64", StringComparison.OrdinalIgnoreCase))
+                using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(4) };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("HiveQueenLauncher/2.1");
+
+                log("[STREAMLINE] Consultando última release x64 oficial em NVIDIAGameWorks/Streamline...");
+                var json = await http.GetStringAsync(StreamlineApiUrl, ct);
+                using var doc = JsonDocument.Parse(json);
+                string? downloadUrl = null;
+                string? assetName = null;
+                foreach (var asset in doc.RootElement.GetProperty("assets").EnumerateArray())
                 {
-                    assetName = name;
-                    downloadUrl = asset.GetProperty("browser_download_url").GetString();
-                    break;
+                    var name = asset.GetProperty("name").GetString() ?? "";
+                    if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                        !name.Contains("aarch64", StringComparison.OrdinalIgnoreCase) &&
+                        !name.Contains("arm64", StringComparison.OrdinalIgnoreCase))
+                    {
+                        assetName = name;
+                        downloadUrl = asset.GetProperty("browser_download_url").GetString();
+                        break;
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(downloadUrl))
+                {
+                    zipPath = Path.Combine(tempDir, assetName ?? "streamline-x64.zip");
+                    log($"[STREAMLINE] Baixando {assetName}...");
+                    await using var s = await http.GetStreamAsync(downloadUrl, ct);
+                    await using var fs = File.Create(zipPath);
+                    await s.CopyToAsync(fs, ct);
                 }
             }
-            if (string.IsNullOrWhiteSpace(downloadUrl))
+            catch (Exception ex) when (hasFullLocalCache)
             {
-                log("[ERRO][STREAMLINE] Nenhum pacote x64 .zip encontrado na release oficial.");
-                return false;
+                log($"[OFFLINE][STREAMLINE] Sem conexão ({ex.GetType().Name}); usando cache local assinado: {cachedSlDir}");
             }
 
-            var zipPath = Path.Combine(tempDir, assetName ?? "streamline-x64.zip");
-            log($"[STREAMLINE] Baixando {assetName}...");
-            await using (var s = await http.GetStreamAsync(downloadUrl, ct))
-            await using (var fs = File.Create(zipPath))
-                await s.CopyToAsync(fs, ct);
-
-            using (var archive = ZipFile.OpenRead(zipPath))
+            if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
             {
+                if (!hasFullLocalCache)
+                {
+                    log("[ERRO][STREAMLINE] Não foi possível baixar o pacote oficial x64 e não há cache local assinado.");
+                    return false;
+                }
+
+                foreach (var dll in StreamlineDlls)
+                {
+                    var tmpDll = Path.Combine(tempDir, dll);
+                    File.Copy(Path.Combine(cachedSlDir, dll), tmpDll, overwrite: true);
+                    if (VerifyNvidiaOrWhql(tmpDll, log))
+                        File.Copy(tmpDll, Path.Combine(slDir, dll), overwrite: true);
+                }
+            }
+            else
+            {
+                using var archive = ZipFile.OpenRead(zipPath);
                 foreach (var dll in StreamlineDlls)
                 {
                     var entry = archive.Entries.FirstOrDefault(e =>
@@ -224,8 +264,16 @@ public static class OfficialComponentsService
 
             // Copy WHQL nvngx_dlssg.dll into streamline\ too
             var dlssG = Path.Combine(runtimeDir, "dlss", "nvngx_dlssg.dll");
+            var cachedSlDlssG = Path.Combine(cachedSlDir, "nvngx_dlssg.dll");
             if (File.Exists(dlssG))
                 File.Copy(dlssG, Path.Combine(slDir, "nvngx_dlssg.dll"), overwrite: true);
+            else if (File.Exists(cachedSlDlssG))
+            {
+                var tmpG = Path.Combine(tempDir, "nvngx_dlssg.dll");
+                File.Copy(cachedSlDlssG, tmpG, overwrite: true);
+                if (VerifyNvidiaOrWhql(tmpG, log))
+                    File.Copy(tmpG, Path.Combine(slDir, "nvngx_dlssg.dll"), overwrite: true);
+            }
 
             log($"[OK] Streamline x64 oficial instalado e validado em {slDir}.");
             return true;

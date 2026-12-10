@@ -37,11 +37,61 @@ public static class Paths
     /// <summary>Root directory for all isolated PortWatch Git source clones (%LOCALAPPDATA%\HiveQueen\Sources).</summary>
     public static string SourcesRootDir => Path.Combine(Root, "Sources");
 
-    /// <summary>Central Shared Save Vault (%LOCALAPPDATA%\HiveQueen\SharedSaves).</summary>
-    public static string SharedSavesDir => Path.Combine(Root, "SharedSaves");
+    /// <summary>Shared multi-user tools directory (C:\GTA 6 ORIGIN\Tools when available, else &lt;AppBaseDir&gt;\Tools).</summary>
+    public static string SharedToolsDir
+    {
+        get
+        {
+            var originTools = Path.Combine(OriginRoot, "Tools");
+            if (Directory.Exists(originTools)) return originTools;
+            return Path.Combine(AppContext.BaseDirectory, "Tools");
+        }
+    }
 
-    /// <summary>Timestamped safety backups created before overwriting save files (%LOCALAPPDATA%\HiveQueen\SharedSavesBackups).</summary>
+    /// <summary>
+    /// Central Shared Save Vault: uses C:\GTA 6 ORIGIN\SharedSaves when C:\GTA 6 ORIGIN exists and is writable
+    /// (so saves are shared across ALL ports AND across multiple Windows user accounts on the same PC),
+    /// gracefully falling back to %LOCALAPPDATA%\HiveQueen\SharedSaves on standalone installations.
+    /// </summary>
+    public static string SharedSavesDir
+    {
+        get
+        {
+            var sharedOriginVault = Path.Combine(OriginRoot, "SharedSaves");
+            if (Directory.Exists(sharedOriginVault) && IsDirectoryWritable(sharedOriginVault))
+                return sharedOriginVault;
+            if (Directory.Exists(OriginRoot) && IsDirectoryWritable(OriginRoot))
+            {
+                try
+                {
+                    Directory.CreateDirectory(sharedOriginVault);
+                    if (IsDirectoryWritable(sharedOriginVault)) return sharedOriginVault;
+                }
+                catch { /* fall back to LocalAppData */ }
+            }
+            return Path.Combine(Root, "SharedSaves");
+        }
+    }
+
+    /// <summary>Timestamped safety backups created before overwriting save files.</summary>
     public static string SharedSavesBackupsDir => Path.Combine(Root, "SharedSavesBackups");
+
+    /// <summary>Tests whether the current Windows user can create and delete files inside <paramref name="dirPath"/>.</summary>
+    public static bool IsDirectoryWritable(string? dirPath)
+    {
+        if (string.IsNullOrWhiteSpace(dirPath) || !Directory.Exists(dirPath)) return false;
+        var probe = Path.Combine(dirPath, $".hq-write-{Environment.ProcessId}-{Guid.NewGuid():N}");
+        try
+        {
+            using (File.Create(probe, 1, FileOptions.DeleteOnClose)) { }
+            return true;
+        }
+        catch
+        {
+            try { if (File.Exists(probe)) File.Delete(probe); } catch { /* ignore */ }
+            return false;
+        }
+    }
 
     /// <summary>Sanitizes a port slug for safe filesystem directory names.</summary>
     public static string SanitizeSlug(string? slug)
@@ -169,21 +219,51 @@ public sealed class ConfigService
         }
 
         config.NvidiaFolder = Paths.MigrateLegacyRootPath(config.NvidiaFolder, "GTA6.Xbox.v1.0.2.1-CYBERLEEK");
-        config.GameFolder = Paths.MigrateLegacyRootPath(config.GameFolder, "GTA6.Xbox.v1.0.2.1-CYBERLEEK");
-
-        var legacyExe = @"C:\GTA6.Xbox.v1.0.2.1-CYBERLEEK\game_scarlett_master.exe";
-        var preferredExe = Path.Combine(Paths.OriginRoot, "GTA6.Xbox.v1.0.2.1-CYBERLEEK", "game_scarlett_master.exe");
-        if (string.IsNullOrWhiteSpace(config.GameExe) ||
-            (string.Equals(config.GameExe, legacyExe, StringComparison.OrdinalIgnoreCase) && !File.Exists(legacyExe) && File.Exists(preferredExe)))
-        {
-            var gameDir = Paths.ResolveOriginPath("GTA6.Xbox.v1.0.2.1-CYBERLEEK");
-            var candidateExe = Path.Combine(gameDir, "game_scarlett_master.exe");
-            if (File.Exists(candidateExe)) config.GameExe = candidateExe;
-            else if (string.IsNullOrWhiteSpace(config.GameExe)) config.GameExe = preferredExe;
-        }
+        config.GameFolder = ResolveValidGameFolder(config.GameFolder);
+        config.GameExe = ResolveValidGameExe(config.GameFolder, config.GameExe);
 
         if (firstRun) Save(config);
         return config;
+    }
+
+    private static string ResolveValidGameFolder(string? configured)
+    {
+        if (!string.IsNullOrWhiteSpace(configured) &&
+            Directory.Exists(configured) &&
+            File.Exists(Path.Combine(configured, "game_scarlett_master.exe")))
+        {
+            return configured;
+        }
+
+        string[] candidates =
+        [
+            Path.Combine(Paths.OriginRoot, "GTA6.Xbox.v1.0.2.1-CYBERLEEK"),
+            @"C:\GTA6.Xbox.v1.0.2.1-CYBERLEEK",
+            @"D:\GTA6.Xbox.v1.0.2.1-CYBERLEEK",
+            @"E:\GTA6.Xbox.v1.0.2.1-CYBERLEEK"
+        ];
+        foreach (var cand in candidates)
+        {
+            if (Directory.Exists(cand) && File.Exists(Path.Combine(cand, "game_scarlett_master.exe")))
+                return cand;
+        }
+
+        return Paths.MigrateLegacyRootPath(configured, "GTA6.Xbox.v1.0.2.1-CYBERLEEK");
+    }
+
+    private static string ResolveValidGameExe(string? gameFolder, string? configuredExe)
+    {
+        if (!string.IsNullOrWhiteSpace(configuredExe) && File.Exists(configuredExe))
+            return configuredExe;
+
+        if (!string.IsNullOrWhiteSpace(gameFolder))
+        {
+            var candidate = Path.Combine(gameFolder, "game_scarlett_master.exe");
+            if (File.Exists(candidate)) return candidate;
+        }
+
+        var resolvedFolder = ResolveValidGameFolder(gameFolder);
+        return Path.Combine(resolvedFolder, "game_scarlett_master.exe");
     }
 
     public void Save(AppConfig config)

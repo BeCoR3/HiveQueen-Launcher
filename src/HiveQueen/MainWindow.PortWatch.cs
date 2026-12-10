@@ -392,21 +392,18 @@ public partial class MainWindow
                 return;
             }
 
-            var code = await RunCargoReleaseBuildAsync(repoDir, packageName: "", PwLog);
+            var (code, targetDir) = await RunCargoReleaseBuildAsync(repoDir, entry.Slug, packageName: "", PwLog);
             if (code != 0)
             {
                 PwLog($"[ERRO] cargo build --release falhou com código {code}.");
                 return;
             }
 
-            var releaseDir = Path.Combine(repoDir, "target", "release");
-            var builtExe = Directory.Exists(releaseDir)
-                ? Directory.EnumerateFiles(releaseDir, "*.exe", SearchOption.TopDirectoryOnly)
-                    .FirstOrDefault(f => !Path.GetFileName(f).StartsWith("build-script", StringComparison.OrdinalIgnoreCase))
-                : null;
+            var releaseDir = Path.Combine(targetDir, "release");
+            var builtExe = SelectBuiltRunnerExe(releaseDir, entry.Slug);
             if (builtExe == null)
             {
-                PwLog("[ERRO] Nenhum .exe encontrado em target\\release.");
+                PwLog($"[ERRO] Nenhum .exe principal encontrado em {releaseDir}.");
                 return;
             }
 
@@ -414,7 +411,9 @@ public partial class MainWindow
             var destExe = Path.Combine(entry.IsolatedInstallDir, Path.GetFileName(builtExe));
             File.Copy(builtExe, destExe, overwrite: true);
 
-            var shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
+            var shaderSrc = Path.Combine(targetDir, "shader-replace");
+            if (!Directory.Exists(shaderSrc))
+                shaderSrc = Path.Combine(repoDir, "target", "shader-replace");
             var shaderDst = Path.Combine(entry.IsolatedInstallDir, "shader-replace");
             if (Directory.Exists(shaderSrc))
                 CopyDirectoryRecursive(shaderSrc, shaderDst);
@@ -482,11 +481,12 @@ public partial class MainWindow
         {
             ["LARP_GAME_DIR"] = gameFolder,
             ["LARP_DATA_DIR"] = dataDir,
-            ["LARP_CACHE_DIR"] = cacheDir
+            ["LARP_CACHE_DIR"] = cacheDir,
+            ["XCL_DEVICE_TYPE"] = consoleMode == "series-s" ? "lockhart" : "anaconda"
         };
         if (Directory.Exists(shaderDir)) env["LARP_SHADER_REPLACE"] = shaderDir;
 
-        var args = $"run \"{gameExe}\" --console {consoleMode} --execute";
+        var args = await BuildPortWatchLaunchArgsAsync(exe, gameExe, consoleMode);
         var cts = new CancellationTokenSource();
         _pwCts = cts;
         _pwRunning = true;
@@ -526,6 +526,45 @@ public partial class MainWindow
             await SharedSaveService.PostLaunchSyncAsync(entry.Slug, entry.IsolatedInstallDir, _config, PwLog);
             UpdatePortWatchControlsState();
         }
+    }
+
+    private static async Task<string> BuildPortWatchLaunchArgsAsync(string exePath, string gameExe, string consoleMode)
+    {
+        // Probe --help quickly so both Larp-family ("run <exe> --console series-x --execute")
+        // and VIctory/MiniXS-family ("<exe>" or "--console series-x <exe>") runners receive valid CLI flags.
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            var help = await ProcessRunner.RunAndCaptureAsync(exePath, "--help", Path.GetDirectoryName(exePath), cts.Token);
+            if (!string.IsNullOrWhiteSpace(help))
+            {
+                var hasRunSubcmd = Regex.IsMatch(help, @"(^\s*run\b|\bCommands:[\s\S]*?\brun\b)", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+                var hasConsoleFlag = help.Contains("--console", StringComparison.OrdinalIgnoreCase);
+                var hasExecuteFlag = help.Contains("--execute", StringComparison.OrdinalIgnoreCase);
+
+                if (hasRunSubcmd)
+                {
+                    var cmd = $"run \"{gameExe}\"";
+                    if (hasConsoleFlag) cmd += $" --console {consoleMode}";
+                    if (hasExecuteFlag) cmd += " --execute";
+                    return cmd;
+                }
+
+                if (hasConsoleFlag)
+                    return $"\"{gameExe}\" --console {consoleMode}";
+
+                return $"\"{gameExe}\"";
+            }
+        }
+        catch { /* fall back to standard larp/victory conventions */ }
+
+        var exeName = Path.GetFileNameWithoutExtension(exePath);
+        if (exeName.Contains("victory", StringComparison.OrdinalIgnoreCase) ||
+            exeName.Contains("minixs", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"\"{gameExe}\"";
+        }
+        return $"run \"{gameExe}\" --console {consoleMode} --execute";
     }
 
     private void PwStop_Click(object sender, RoutedEventArgs e) => _pwCts?.Cancel();

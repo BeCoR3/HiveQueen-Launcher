@@ -82,9 +82,18 @@ public partial class MainWindow
         InspectorSummaryText.Text = $"Carregando git status / log / diff de {repo}...";
         try
         {
-            var statusTask = ProcessRunner.RunAndCaptureAsync("git", "status --short", repo);
-            var logTask = ProcessRunner.RunAndCaptureAsync("git", "log -n 30 --oneline --no-decorate", repo);
-            var diffTask = ProcessRunner.RunAndCaptureAsync("git", "diff HEAD", repo);
+            var git = GitSourceService.FindGitExe();
+            if (git == null)
+            {
+                InspectorSummaryText.Text = "Git não encontrado neste usuário/sistema.";
+                InspectorStatusList.ItemsSource = Array.Empty<string>();
+                InspectorCommitsList.ItemsSource = Array.Empty<InspectorCommitItem>();
+                InspectorDiffBox.Text = "(Git não instalado ou fora do PATH.)";
+                return;
+            }
+            var statusTask = ProcessRunner.RunAndCaptureAsync(git, "status --short", repo);
+            var logTask = ProcessRunner.RunAndCaptureAsync(git, "log -n 30 --oneline --no-decorate", repo);
+            var diffTask = ProcessRunner.RunAndCaptureAsync(git, "diff HEAD", repo);
             await Task.WhenAll(statusTask, logTask, diffTask);
 
             var statusLines = statusTask.Result
@@ -124,8 +133,10 @@ public partial class MainWindow
     {
         var repo = CurrentInspectorRepo;
         if (!Directory.Exists(repo)) return;
+        var git = GitSourceService.FindGitExe();
+        if (git == null) return;
         InspectorDiffHeaderText.Text = "DIFF ATUAL (git diff HEAD)";
-        var diff = await ProcessRunner.RunAndCaptureAsync("git", "diff HEAD", repo);
+        var diff = await ProcessRunner.RunAndCaptureAsync(git, "diff HEAD", repo);
         InspectorDiffBox.Text = string.IsNullOrWhiteSpace(diff) ? "(Sem alterações não commitadas em HEAD.)" : diff;
     }
 
@@ -134,9 +145,11 @@ public partial class MainWindow
         if (InspectorCommitsList.SelectedItem is not InspectorCommitItem commit) return;
         var repo = CurrentInspectorRepo;
         if (!Directory.Exists(repo)) return;
+        var git = GitSourceService.FindGitExe();
+        if (git == null) return;
         InspectorDiffHeaderText.Text = $"COMMIT {commit.Hash} — git show";
         InspectorDiffBox.Text = $"Carregando git show {commit.Hash}...";
-        var output = await ProcessRunner.RunAndCaptureAsync("git", $"show --stat --patch {commit.Hash}", repo);
+        var output = await ProcessRunner.RunAndCaptureAsync(git, $"show --stat --patch {commit.Hash}", repo);
         InspectorDiffBox.Text = string.IsNullOrWhiteSpace(output) ? "(Sem saída do git show.)" : output;
     }
 

@@ -180,7 +180,9 @@ public static class SecurityService
         {
             if (string.IsNullOrWhiteSpace(repoDir) || !Directory.Exists(Path.Combine(repoDir, ".git")))
                 return null;
-            var outText = await ProcessRunner.RunAndCaptureAsync("git", "rev-parse --short HEAD", repoDir);
+            var git = GitSourceService.FindGitExe();
+            if (git == null) return null;
+            var outText = await ProcessRunner.RunAndCaptureAsync(git, "rev-parse --short HEAD", repoDir);
             var trimmed = outText.Trim();
             return trimmed.Length >= 7 && trimmed.Length <= 40 ? trimmed : null;
         }

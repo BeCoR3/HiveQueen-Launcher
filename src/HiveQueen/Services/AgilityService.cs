@@ -107,15 +107,24 @@ public static class AgilityService
         var obj = Path.Combine(WorkDir, $"agility-exports-{SdkVersion}.obj");
         if (!File.Exists(obj))
         {
+            var tc = DependencyService.FindCargoToolchain();
+            if (tc == null || !File.Exists(tc.RustcExe))
+            {
+                log("[!!] Could not find rustc to make Agility SDK exports.");
+                return null;
+            }
             Directory.CreateDirectory(WorkDir);
             var source = Path.Combine(WorkDir, "agility-exports.rs");
             await File.WriteAllTextAsync(source, ExportsSource, ct);
             log("[..] Windows 10: making the D3D12 Agility SDK exports for the runner");
+            var env = new Dictionary<string, string?>();
+            if (!string.IsNullOrWhiteSpace(tc.CargoHome)) env["CARGO_HOME"] = tc.CargoHome;
+            if (!string.IsNullOrWhiteSpace(tc.RustupHome)) env["RUSTUP_HOME"] = tc.RustupHome;
             var code = await ProcessRunner.RunAsync(
-                "rustc",
-                "+stable-x86_64-pc-windows-msvc --edition 2021 --crate-type=lib --emit=obj " +
+                tc.RustcExe,
+                "--edition 2021 --crate-type=lib --emit=obj " +
                 $"-C codegen-units=1 -C opt-level=1 -C panic=abort \"{source}\" -o \"{obj}\"",
-                WorkDir, log, ct);
+                WorkDir, log, ct, env);
             if (code != 0 || !File.Exists(obj))
             {
                 log("[!!] Could not make the Agility SDK exports: the runner is built without Windows 10 support.");
