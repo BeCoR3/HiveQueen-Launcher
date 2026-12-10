@@ -2016,22 +2016,70 @@
                         <TextBlock Text="Pasta do GTA VI, executável do jogo, armazenamento isolado e política offline."
                                    FontSize="12" Foreground="#94A3B8" Margin="0,2,0,14"/>
 
-                        <!-- Offline Hardened Status -->
-                        <Border Background="#D8121826" BorderBrush="#33F59E0B" BorderThickness="1.2" CornerRadius="14" Padding="16,12" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="CheckLauncherUpdateButton" Grid.Column="0" Style="{StaticResource SecondaryButton}"
-                                        Content="Estado Offline Blindado" Click="CheckLauncherUpdate_Click"/>
-                                <ToggleButton x:Name="AutoUpdateToggle" Grid.Column="1" Style="{StaticResource SwitchToggleStyle}"
-                                              Content="Auto Update: OFF (LOCKED)" IsChecked="False" IsEnabled="False"
-                                              Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed" Margin="10,0,0,0"/>
-                                <TextBlock x:Name="LauncherUpdateStatusText" Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Center"
-                                           FontSize="12" FontWeight="SemiBold" Foreground="#4ADE80" Text="ZERO AUTO-UPDATE" TextWrapping="Wrap"/>
-                            </Grid>
+                        <!-- Launcher Updates (Metadata Check Only · 100% Manual Install Policy) -->
+                        <Border Background="#D8121826" BorderBrush="#33F59E0B" BorderThickness="1.2" CornerRadius="14" Padding="16,13" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="ATUALIZAÇÕES DO LAUNCHER (POLÍTICA NÃO-AUTOMÁTICA)" Style="{StaticResource FieldLabel}" Margin="0"/>
+                                        <TextBlock x:Name="LauncherUpdateStatusText" Margin="0,3,0,0"
+                                                   FontSize="12" FontWeight="SemiBold" Foreground="#4ADE80"
+                                                   Text="ZERO AUTO-UPDATE · Verificação apenas de notas (instalação manual)" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ToggleButton x:Name="AutoUpdateToggle" Grid.Column="1" Style="{StaticResource SwitchToggleStyle}"
+                                                  Content="Auto Update: OFF (LOCKED)" IsChecked="False" IsEnabled="False"
+                                                  Checked="AutoUpdate_Changed" Unchecked="AutoUpdate_Changed" VerticalAlignment="Top"/>
+                                </Grid>
+                                <WrapPanel>
+                                    <Button x:Name="CheckLauncherUpdateButton" Style="{StaticResource SecondaryButton}"
+                                            Content="Procurar Atualizações (Ver Notas)" Padding="13,7" Margin="0,0,10,4"
+                                            Click="LauncherCheckUpdate_Click"/>
+                                    <Button x:Name="SettingsApplyUpdateButton" Style="{StaticResource HoneyPrimaryButton}"
+                                            Content="Atualizar Launcher Agora (SHA-256)" Padding="14,7" Margin="0,0,10,4"
+                                            Click="SettingsApplyLauncherUpdate_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Base Folder C:\GTA 6 ORIGIN & Desktop Shortcut -->
+                        <Border Background="#D8121826" BorderBrush="#3338BDF8" BorderThickness="1.2" CornerRadius="14" Padding="16,13" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="PASTA BASE (C:\GTA 6 ORIGIN) &amp; ATALHO NA ÁREA DE TRABALHO" Style="{StaticResource FieldLabel}" Margin="0"/>
+                                <TextBlock x:Name="SettingsOriginBaseStatusText" FontSize="11.5" Foreground="#94A3B8" Margin="0,3,0,10" TextWrapping="Wrap"
+                                           Text="Base centralizada para o Launcher, saves iniciais e ferramentas locais (zero scripts ocultos)."/>
+                                <WrapPanel>
+                                    <Button x:Name="SettingsInstallOriginButton" Style="{StaticResource HoneyPrimaryButton}"
+                                            Content="Instalar / Sincronizar em C:\GTA 6 ORIGIN" Padding="13,7" Margin="0,0,10,4"
+                                            Click="SettingsInstallOrigin_Click"/>
+                                    <Button x:Name="SettingsCreateShortcutButton" Style="{StaticResource SecondaryButton}"
+                                            Content="Enviar Atalho para Área de Trabalho" Padding="13,7" Margin="0,0,10,4"
+                                            Click="SettingsCreateShortcut_Click"/>
+                                    <Button Style="{StaticResource SecondaryButton}"
+                                            Content="Abrir C:\GTA 6 ORIGIN" Padding="12,7" Margin="0,0,0,4"
+                                            Click="SettingsOpenOrigin_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- First-Time Build Toolchain Provisioning (Rust · Git · MSVC C++) -->
+                        <Border Background="#D8121826" BorderBrush="#2E3B52" BorderThickness="1.2" CornerRadius="14" Padding="16,13" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="FERRAMENTAS DE COMPILAÇÃO (PRIMEIRA VEZ: RUST · GIT · C++ BUILD TOOLS)" Style="{StaticResource FieldLabel}" Margin="0"/>
+                                <TextBlock x:Name="SettingsToolchainStatusText" FontSize="12" FontWeight="SemiBold" Foreground="#FBBF24" Margin="0,3,0,8" TextWrapping="Wrap"
+                                           Text="Verificando Git, Rust/Cargo e MSVC C++ Build Tools..."/>
+                                <WrapPanel>
+                                    <Button x:Name="SettingsInstallToolchainButton" Style="{StaticResource HoneyPrimaryButton}"
+                                            Content="Instalar Rust, Git &amp; C++ Oficialmente" Padding="13,7" Margin="0,0,10,4"
+                                            Click="SettingsInstallToolchain_Click"/>
+                                    <Button Style="{StaticResource SecondaryButton}"
+                                            Content="Reverificar Ferramentas" Padding="12,7" Margin="0,0,0,4"
+                                            Click="SettingsRefreshToolchain_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
                         </Border>
 
                         <!-- Game Folder & Game Exe -->

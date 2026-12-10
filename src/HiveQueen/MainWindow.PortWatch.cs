@@ -392,6 +392,27 @@ public partial class MainWindow
                 return;
             }
 
+            if (DependencyService.FindCargoToolchain() == null)
+            {
+                var askRust = LocBox.Show(
+                    this,
+                    $"O compilador Rust (cargo) não foi encontrado neste PC para compilar {entry.Name}.\n\n" +
+                    "Deseja que o Hive Queen Launcher instale oficialmente o Rust, Git e C++ Build Tools (via Microsoft Winget) agora?",
+                    $"Instalar Rust Oficial — {entry.Name}",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (askRust != MessageBoxResult.Yes)
+                {
+                    PwLog("[CANCELADO] Instalação do Rust recusada pelo usuário.");
+                    return;
+                }
+                if (!await ToolchainProvisioningService.ProvisionMissingToolchainAsync(this, PwLog))
+                {
+                    PwLog("[ERRO] Não foi possível concluir a instalação do Rust.");
+                    return;
+                }
+            }
+
             var (code, targetDir) = await RunCargoReleaseBuildAsync(repoDir, entry.Slug, packageName: "", PwLog);
             if (code != 0)
             {

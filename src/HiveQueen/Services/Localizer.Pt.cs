@@ -810,5 +810,17 @@ GPU Support ||| Suporte de GPU
 NVIDIA & AMD ||| NVIDIA e AMD
 NVIDIA Only ||| Somente NVIDIA
 AMD Only ||| Somente AMD
+LAUNCHER UPDATES (NON-AUTOMATIC POLICY) ||| ATUALIZAÇÕES DO LAUNCHER (POLÍTICA NÃO-AUTOMÁTICA)
+Check for Updates (View Notes) ||| Procurar Atualizações (Ver Notas)
+Update Launcher Now (SHA-256) ||| Atualizar Launcher Agora (SHA-256)
+BASE FOLDER (C:\GTA 6 ORIGIN) & DESKTOP SHORTCUT ||| PASTA BASE (C:\GTA 6 ORIGIN) & ATALHO NA ÁREA DE TRABALHO
+Install / Sync to C:\GTA 6 ORIGIN ||| Instalar / Sincronizar em C:\GTA 6 ORIGIN
+Send Shortcut to Desktop ||| Enviar Atalho para Área de Trabalho
+Open C:\GTA 6 ORIGIN ||| Abrir C:\GTA 6 ORIGIN
+BUILD TOOLCHAIN (FIRST-TIME SETUP: RUST · GIT · C++ BUILD TOOLS) ||| FERRAMENTAS DE COMPILAÇÃO (PRIMEIRA VEZ: RUST · GIT · C++ BUILD TOOLS)
+Install Rust, Git & C++ Officially ||| Instalar Rust, Git & C++ Oficialmente
+Re-check Toolchain ||| Reverificar Ferramentas
+Open in Browser ||| Abrir no Navegador
+Close ||| Fechar
 """;
 }

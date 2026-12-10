@@ -71,8 +71,12 @@ public partial class MainWindow : Window
         Loaded += (_, _) =>
         {
             UpdateHomeSecurityStatus();
+            RefreshOriginBaseUiStatus();
             Localizer.ApplyAll();
             InitLivingBee();
+            OriginSetupService.PromptFirstRunSetupIfNeeded(this, _config, _configService);
+            _ = RunStartupMetadataReleaseCheckAsync();
+            _ = RefreshToolchainStatusAsync();
         };
 
         StateChanged += (_, _) =>
@@ -170,6 +174,8 @@ public partial class MainWindow : Window
         else if (SettingsNavButton.IsChecked == true)
         {
             SettingsView.Visibility = Visibility.Visible;
+            RefreshOriginBaseUiStatus();
+            _ = RefreshToolchainStatusAsync();
             await RefreshStorageAsync();
         }
 
@@ -254,10 +260,170 @@ public partial class MainWindow : Window
             RefreshSharedSaveView();
     }
 
-    private void CheckLauncherUpdate_Click(object sender, RoutedEventArgs e)
+    private async Task RunStartupMetadataReleaseCheckAsync()
     {
-        LauncherUpdateStatusText.Text = $"v{LauncherUpdateService.CurrentVersionString} — ZERO AUTO-UPDATE (Modo Offline Blindado)";
-        LauncherUpdateStatusText.Foreground = StatusOkBrush;
+        var meta = await ManualReleaseCheckService.CheckLauncherMetadataOnlyAsync(LauncherUpdateService.CurrentVersionString);
+        ApplyLauncherReleaseMetadataToUi(meta);
+    }
+
+    private void ApplyLauncherReleaseMetadataToUi(ReleaseMetadata? meta)
+    {
+        var cur = $"v{LauncherUpdateService.CurrentVersionString}";
+        if (meta == null)
+        {
+            if (LauncherUpdateStatusText != null)
+            {
+                LauncherUpdateStatusText.Text = $"{cur} — Política Manual (clique em 'Procurar Atualizações' quando estiver online)";
+                LauncherUpdateStatusText.Foreground = StatusOkBrush;
+            }
+            return;
+        }
+
+        if (meta.IsNewerThanCurrent)
+        {
+            if (SettingsUpdateDot != null) SettingsUpdateDot.Visibility = Visibility.Visible;
+            if (SidebarVersionText != null)
+            {
+                SidebarVersionText.Text = $"{cur} -> {meta.Tag} DISPONÍVEL";
+                SidebarVersionText.Foreground = StatusWarnBrush;
+            }
+            if (LauncherUpdateStatusText != null)
+            {
+                LauncherUpdateStatusText.Text = $"Nova versão encontrada: {meta.Tag} (instalada: {cur}) — Nada foi baixado. Clique para ver notas ou atualizar manualmente.";
+                LauncherUpdateStatusText.Foreground = StatusWarnBrush;
+            }
+            if (SettingsApplyUpdateButton != null)
+                SettingsApplyUpdateButton.Content = $"Atualizar para {meta.Tag} Agora (SHA-256)";
+        }
+        else
+        {
+            if (SettingsUpdateDot != null) SettingsUpdateDot.Visibility = Visibility.Collapsed;
+            if (SidebarVersionText != null)
+            {
+                SidebarVersionText.Text = $"{cur} · ATUALIZADO";
+                SidebarVersionText.Foreground = SecondaryInkBrush;
+            }
+            if (LauncherUpdateStatusText != null)
+            {
+                LauncherUpdateStatusText.Text = $"Você está na última versão oficial ({meta.Tag}) · Auto-Update DESATIVADO.";
+                LauncherUpdateStatusText.Foreground = StatusOkBrush;
+            }
+        }
+    }
+
+    private async void SettingsApplyLauncherUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        var cur = $"v{LauncherUpdateService.CurrentVersionString}";
+        var meta = ManualReleaseCheckService.LatestLauncherRelease
+                   ?? await ManualReleaseCheckService.FetchLatestMetadataAsync(ManualReleaseCheckService.LauncherRepo, cur);
+        if (meta == null)
+        {
+            LocBox.Show(this, "Não foi possível consultar a última release do Launcher (verifique a conexão).", "Atualizar Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        ApplyLauncherReleaseMetadataToUi(meta);
+        if (!meta.IsNewerThanCurrent)
+        {
+            ManualReleaseCheckService.ShowReleaseNotesDialog(
+                this, "Hive Queen Launcher", cur, meta,
+                m => ManualReleaseCheckService.DownloadAndApplyLauncherUpdateAsync(this, m));
+            return;
+        }
+
+        await ManualReleaseCheckService.DownloadAndApplyLauncherUpdateAsync(this, meta);
+    }
+
+    private void RefreshOriginBaseUiStatus()
+    {
+        if (SettingsOriginBaseStatusText == null) return;
+        var inOrigin = OriginSetupService.IsRunningFromCanonicalDir();
+        var hasShortcut = File.Exists(OriginSetupService.DesktopShortcutPath);
+        SettingsOriginBaseStatusText.Text =
+            $"Executando de: {LauncherUpdateService.InstallDir} {(inOrigin ? "(Base Oficial C:\\GTA 6 ORIGIN)" : "(Fora da Base Oficial)")}\n" +
+            $"Atalho na Área de Trabalho: {(hasShortcut ? "Presente (Hive Queen Launcher.lnk)" : "Ainda não criado")}";
+    }
+
+    private void SettingsInstallOrigin_Click(object sender, RoutedEventArgs e)
+    {
+        if (OriginSetupService.InstallToCanonicalOrigin(createShortcut: true, out var err))
+        {
+            RefreshOriginBaseUiStatus();
+            LocBox.Show(
+                this,
+                $"Base instalada/sincronizada com sucesso em:\n{OriginSetupService.CanonicalLauncherDir}\n\nAtalho atualizado na Área de Trabalho!",
+                "Base C:\\GTA 6 ORIGIN",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        else
+        {
+            LocBox.Show(
+                this,
+                $"Não foi possível gravar em {OriginSetupService.CanonicalLauncherDir}:\n{err}",
+                "Base C:\\GTA 6 ORIGIN",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void SettingsCreateShortcut_Click(object sender, RoutedEventArgs e)
+    {
+        if (OriginSetupService.CreateDesktopShortcut(null, out var err))
+        {
+            RefreshOriginBaseUiStatus();
+            LocBox.Show(
+                this,
+                $"Atalho criado na Área de Trabalho:\n{OriginSetupService.DesktopShortcutPath}",
+                "Atalho Criado",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        else
+        {
+            LocBox.Show(this, $"Falha ao criar atalho:\n{err}", "Atalho", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SettingsOpenOrigin_Click(object sender, RoutedEventArgs e)
+    {
+        OriginSetupService.TryEnsureOriginSubfolders();
+        var dir = Directory.Exists(OriginSetupService.CanonicalOriginRoot)
+            ? OriginSetupService.CanonicalOriginRoot
+            : LauncherUpdateService.InstallDir;
+        OpenFolder(dir);
+    }
+
+    private async Task RefreshToolchainStatusAsync()
+    {
+        if (SettingsToolchainStatusText == null) return;
+        var st = await ToolchainProvisioningService.InspectAsync();
+        SettingsToolchainStatusText.Text = st.ToDisplayLine();
+        SettingsToolchainStatusText.Foreground = st.AllReady ? StatusOkBrush : StatusWarnBrush;
+    }
+
+    private async void SettingsRefreshToolchain_Click(object sender, RoutedEventArgs e) =>
+        await RefreshToolchainStatusAsync();
+
+    private async void SettingsInstallToolchain_Click(object sender, RoutedEventArgs e)
+    {
+        if (SettingsInstallToolchainButton != null) SettingsInstallToolchainButton.IsEnabled = false;
+        try
+        {
+            await ToolchainProvisioningService.ProvisionMissingToolchainAsync(this, CnfLog);
+            await RefreshToolchainStatusAsync();
+            var st = await ToolchainProvisioningService.InspectAsync();
+            LocBox.Show(
+                this,
+                st.ToDisplayLine(),
+                "Ferramentas de Compilação — Hive Queen",
+                MessageBoxButton.OK,
+                st.AllReady ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (SettingsInstallToolchainButton != null) SettingsInstallToolchainButton.IsEnabled = true;
+        }
     }
 
     private void AutoUpdate_Changed(object sender, RoutedEventArgs e)

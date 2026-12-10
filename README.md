@@ -1,36 +1,58 @@
-# Hive Queen Launcher — v2.0.0 (Cyber-Hive Edition)
+# Hive Queen Launcher — v2.2.0 (Cyber-Hive Edition)
 
-Launcher Windows (WPF / .NET 8) focado em **segurança, transparência e execução offline**, criado como fork endurecido (*hardened*) do **AmericasLauncher** sob a licença **GPL-2.0-only**.
+Launcher Windows (WPF / .NET 8) focado em **segurança, isolamento total entre ports, transparência e contenção contra supply-chain**, criado como fork endurecido (*hardened*) do **AmericasLauncher** sob a licença **GPL-2.0-only**.
+
+> **Download Oficial (Compilado via GitHub Actions + `SHA256SUMS.txt`):**
+> Acesse a aba [**Releases**](https://github.com/BeCoR3/HiveQueen-Launcher/releases) e baixe o arquivo `HiveQueen-Launcher-v2.2.0-windows-x64.zip`.
+
+---
+
+## Guia Rápido: Como Usar pela Primeira Vez
+
+### 1. Instalação da Base (`C:\GTA 6 ORIGIN`) e Atalho na Área de Trabalho
+1. Extraia o `.zip` baixado da aba [**Releases**](https://github.com/BeCoR3/HiveQueen-Launcher/releases) em qualquer pasta (ou compile pelo código-fonte) e execute o **`HiveQueen.exe`**.
+   *(Nota: se o Windows pedir o [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0), instale-o uma única vez).*
+2. Na primeira abertura fora da pasta base, o Launcher pergunta de forma transparente se você deseja criar a estrutura centralizada em **`C:\GTA 6 ORIGIN\HiveQueen`** e enviar o atalho **`Hive Queen Launcher`** para a sua **Área de Trabalho** (usando apenas APIs nativas do Windows/.NET, zero scripts ocultos `.bat`/`.ps1` para não gerar falsos positivos de antivírus).
+3. Você também pode refazer isso a qualquer momento em **Configurações → Instalar / Sincronizar em `C:\GTA 6 ORIGIN`** ou **Enviar Atalho para Área de Trabalho**.
+
+### 2. Selecionar a Pasta do Jogo (GTA VI)
+1. Vá em **Configurações → Selecionar Pasta do Jogo** e aponte para a pasta onde está o `game_scarlett_master.exe` (o Launcher também detecta automaticamente se estiver em `C:\GTA 6 ORIGIN\GTA6...` ou `C:\GTA6...`).
+
+### 3. Preparar o Port (Com ou Sem Instalar o Compilador Rust)
+Na barra lateral você tem no topo em destaque o nosso fork auditado **[HiveQueen-Larp](https://github.com/BeCoR3/HiveQueen-Larp)** (0 brechas) e, logo abaixo, o ranking dos ports ativos do **PortWatch VI**, cada um rodando em **diretório 100% isolado** para que um nunca sobrescreva o outro:
+
+* **Opção A — Rápida (Sem precisar instalar Rust / Visual Studio C++):**
+  Na aba **HiveQueen-Larp**, clique em **Notas de Release** (ou clique em **Auditar & Compilar** e escolha *Baixar Release Pré-Compilada*) para baixar e instalar o pacote oficial compilado pelo GitHub Actions de `BeCoR3/HiveQueen-Larp`, validado automaticamente contra o `SHA256SUMS.txt`.
+* **Opção B — Compilar Localmente do Código-Fonte (Primeira Vez no PC):**
+  Se você quiser auditar e compilar localmente o `HiveQueen-Larp` ou qualquer port do ranking **PortWatch VI** e ainda não tiver o **Rust**, **Git** ou **Visual Studio C++ Build Tools**, o próprio Launcher instala tudo de forma segura pelos pacotes oficiais assinados do **Microsoft Winget** (`Git.Git`, `Rustlang.Rustup`, `Microsoft.VisualStudio.2022.BuildTools`):
+  * Basta clicar em **Configurações → Instalar Rust, Git & C++ Oficialmente** (ou aceitar o assistente automático ao clicar em **Auditar & Compilar**).
+
+### 4. Componentes Oficiais NVIDIA (DLSS · Frame Generation · Streamline)
+Por segurança, scripts automáticos de terceiros foram removidos do runner. Na aba **HiveQueen-Larp → Componentes Oficiais**, você pode instalar com 1 clique as DLLs oficiais (`nvngx_dlss.dll`, `nvngx_dlssg.dll` e `Streamline SDK x64`), todas verificadas por assinatura digital **Win32 Authenticode** (`NVIDIA Corporation` / `Microsoft WHQL`).
+
+### 5. Cofre de Saves Compartilhado & Atualizações Manuais
+* **Saves Compartilhados (`Saves`):** Seus saves ficam protegidos em um cofre central por usuário (`%LOCALAPPDATA%\HiveQueen\SharedSaves`) e são sincronizados/compartilhados automaticamente entre diferentes ports com backup prévio antes de qualquer sobrescrita.
+* **Política Não-Automática de Updates:** Ao abrir, o Launcher faz apenas uma leitura leve das notas da última release no GitHub (sem baixar nenhum binário). Se houver versão nova, ele avisa em **Configurações**, onde você lê as notas da release e decide manualmente se quer clicar em **Atualizar Launcher Agora (SHA-256)**.
+
+---
+
+## Isolamento de Diretórios & Contenção Multi-Usuário
+* **HiveQueen-Larp (Nosso Fork Blindado):** `%LOCALAPPDATA%\HiveQueen-Larp`
+* **Ports do Ranking PortWatch VI (ex.: LarpCity original, MiniXS, larp-amd, vodka, etc.):** `%LOCALAPPDATA%\HiveQueen\Ports\<slug>` e fontes em `%LOCALAPPDATA%\HiveQueen\Sources\<slug>`
+* **Dica de Segurança Avançada:** Recomendamos jogar em uma conta padrão do Windows (sem privilégios de Administrador) mantendo `C:\GTA 6 ORIGIN` e a pasta do jogo como *Somente Leitura e Execução (`RX`)*. O Launcher detecta permissões restritas automaticamente e isola `CargoHome`, `CargoTarget` e `SharedSaves` dentro do `%LOCALAPPDATA%` daquele usuário.
+
+---
+
+## Como Compilar o Próprio Launcher do Código-Fonte
+Requer [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0):
+```powershell
+dotnet build src\HiveQueen\HiveQueen.csproj -c Release
+```
+O executável compilado fica em `src\HiveQueen\bin\Release\net8.0-windows\HiveQueen.exe`. Ao abri-lo pela primeira vez, ele oferecerá instalar automaticamente na base `C:\GTA 6 ORIGIN\HiveQueen` e criar o atalho na Área de Trabalho.
 
 ---
 
 ## Créditos e Licença
-- **Projeto original:** Baseado no código-fonte open-source de **AmericasLauncher** (todos os créditos aos autores originais preservados no histórico Git e nos cabeçalhos `SPDX-License-Identifier: GPL-2.0-only`).
-- **Licença:** GNU General Public License v2.0 (`GPL-2.0-only`) — veja o arquivo [`LICENSE`](LICENSE).
-- **Modificações deste fork:** Rebranding completo para **Hive Queen (Cyber-Hive Dark UI)**, remoção de downloads automáticos não auditados e patches externos, adição de scanner de brechas pré-build, manifesto criptográfico SHA-256, gerenciamento transparente de Perfil NVIDIA, instalador oficial de componentes com validação Authenticode e suporte a origem híbrida (pasta local ou URL Git). Veja o histórico detalhado em [`CHANGELOG.md`](CHANGELOG.md).
-
----
-
-## Principais Recursos (v2.0.0)
-- **Design Dark Cyber-Hive (Obsidiana & Ouro Elétrico):** interface escura de alto contraste, ícones vetoriais SVG (zero emojis) e emblema integrado sem caixa.
-- **100% Transparente & Offline-First:** zero downloads ocultos e zero telemetria; nada é baixado sem confirmação explícita do usuário.
-- **Scanner de Brechas Pré-Build (`SecurityService.ScanRepoForBreaches`):** varre o código-fonte antes de compilar e bloqueia scripts `.bat` perigosos, manipulação do Windows Defender, UAC oculto, `PEB.Ldr` spoofing, `/DELAYLOAD:winmm.dll`, escrita oculta no driver NVIDIA e Unicode Bidi.
-- **Manifesto de Integridade SHA-256 (`security-manifest.json`):** valida o SHA-256 do executável **e** da pasta `shader-replace` antes de cada lançamento.
-- **Origem Híbrida (Pasta Local ou Link Git):** aceita tanto uma pasta local (`C:\...`) quanto uma URL Git (`https://...` / `http://...`), com `git fetch` seguro e compilação local auditada.
-- **Componentes Oficiais por Port (`OfficialComponentsService`):** instalação opt-in de `nvngx_dlss.dll` (`github.com/NVIDIA/DLSS`), `nvngx_dlssg.dll` (DriverStore local WHQL) e `NVIDIA Streamline SDK x64` (`github.com/NVIDIAGameWorks/Streamline`) com validação obrigatória **Win32 Authenticode** (`NVIDIA Corporation` / `Microsoft WHQL`).
-- **Opções Avançadas Opt-In:**
-  - **Perfil NVIDIA Shader Heap (`0x001ABC0F`):** usa exclusivamente `System32\nvapi64.dll` mediante confirmação explícita.
-  - **HDR10 (`LARP_HDR=1`, Paper White, Max Nits)** e seletor de **Backend Frame Generation** (`auto` / `ngx` / `streamline`).
-  - **MFG Unlocker (RTX 20/30 — Opt-In):** desligado por padrão; só carrega DLL selecionada manualmente com trava dupla de SHA-256.
-
----
-
-## Aviso sobre Windows SmartScreen e Compilação Própria
-Como este é um projeto open-source sem certificado comercial EV pago, o Windows SmartScreen pode exibir o aviso padrão na primeira execução de uma release baixada do GitHub.
-- Todas as releases oficiais são compiladas automaticamente via **GitHub Actions** (`.github/workflows/release-hivequeen.yml`) com **`SHA256SUMS.txt`** e **GitHub Build Provenance Attestation**.
-- Se preferir compilar você mesmo a partir do código-fonte (requer [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)):
-  ```powershell
-  dotnet build src\HiveQueen\HiveQueen.csproj -c Release
-  dotnet publish src\HiveQueen\HiveQueen.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
-  ```
-- Se preferir baixar o compilado oficial via **GitHub Actions** vá até aba Realeases --> https://github.com/BeCoR3/HiveQueen-Launcher/releases
+* **Projeto base original:** Fork baseado no código open-source de **AmericasLauncher** (créditos aos autores originais preservados no histórico Git e nos cabeçalhos `SPDX-License-Identifier: GPL-2.0-only`).
+* **Licença:** GNU General Public License v2.0 (`GPL-2.0-only`) — veja [`LICENSE`](LICENSE).
+* **Principais mudanças do fork Hive Queen:** Interface viva Dark Cyber-Hive (EN / PT-BR), scanner de brechas pré-build, manifesto SHA-256, isolamento total por port, ranking PortWatch VI integrado, cofre de saves compartilhado, instalador oficial de toolchain (Winget) e componentes NVIDIA Authenticode, base `C:\GTA 6 ORIGIN` com atalho nativo COM e atualizador manual verificado por SHA-256.

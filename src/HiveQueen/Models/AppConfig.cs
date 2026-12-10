@@ -81,6 +81,9 @@ public sealed class AppConfig
     /// <summary>Frame Generation backend: "auto", "ngx" (Larp native), or "streamline".</summary>
     public string CnfFgBackend { get; set; } = "auto";
 
+    /// <summary>True once the first-run C:\GTA 6 ORIGIN base installation / Desktop shortcut prompt has been shown.</summary>
+    public bool OriginBaseSetupPrompted { get; set; } = false;
+
     /// <summary>Launcher language code: "en" (English) or "pt" (Português BR).</summary>
     public string Language { get; set; } = "en";
 

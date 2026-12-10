@@ -177,15 +177,38 @@ public partial class MainWindow
 
     private async void CnfCheckRelease_Click(object sender, RoutedEventArgs e)
     {
-        var cur = string.IsNullOrWhiteSpace(_config.CnfTag) ? "v1.1.0" : _config.CnfTag;
-        await ManualReleaseCheckService.CheckAndShowDialogAsync(this, ManualReleaseCheckService.LarpRepo, "HiveQueen-Larp", cur, CnfLog);
+        var cur = string.IsNullOrWhiteSpace(_config.CnfTag) ? "v1.1.1" : _config.CnfTag;
+        await ManualReleaseCheckService.CheckAndShowDialogAsync(
+            this,
+            ManualReleaseCheckService.LarpRepo,
+            "HiveQueen-Larp",
+            cur,
+            CnfLog,
+            onManualInstallRequested: async meta =>
+            {
+                var ok = await ToolchainProvisioningService.InstallOfficialPrebuiltLarpAsync(
+                    this, CnfFolderPath, _config.GameFolder, CnfLog);
+                if (ok)
+                {
+                    _config.CnfTag = meta.Tag;
+                    _configService.Save(_config);
+                    UpdateCnfState();
+                    UpdateHomeSecurityStatus();
+                }
+            });
     }
 
     private async void LauncherCheckUpdate_Click(object sender, RoutedEventArgs e)
     {
-        var ver = typeof(MainWindow).Assembly.GetName().Version;
-        var cur = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.1";
-        await ManualReleaseCheckService.CheckAndShowDialogAsync(this, ManualReleaseCheckService.LauncherRepo, "Hive Queen Launcher", cur, CnfLog);
+        var cur = $"v{LauncherUpdateService.CurrentVersionString}";
+        await ManualReleaseCheckService.CheckAndShowDialogAsync(
+            this,
+            ManualReleaseCheckService.LauncherRepo,
+            "Hive Queen Launcher",
+            cur,
+            CnfLog,
+            onManualInstallRequested: meta => ManualReleaseCheckService.DownloadAndApplyLauncherUpdateAsync(this, meta));
+        ApplyLauncherReleaseMetadataToUi(ManualReleaseCheckService.LatestLauncherRelease);
     }
 
     private void CnfRefreshComponents_Click(object sender, RoutedEventArgs e)

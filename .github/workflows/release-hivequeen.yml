@@ -29,7 +29,7 @@ jobs:
           dotnet build src/HiveQueen/HiveQueen.csproj -c Release
           dotnet publish src/HiveQueen/HiveQueen.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 
-      - name: Package release archive & SHA256SUMS.txt
+      - name: Package release archive, SHA256SUMS.txt & Release Notes
         id: pkg
         shell: pwsh
         run: |
@@ -49,6 +49,29 @@ jobs:
             "$exeHash  HiveQueen.exe"
           ) | Set-Content "dist/SHA256SUMS.txt" -Encoding ASCII
 
+          # Extract concise release notes for $tag from CHANGELOG.md
+          $changelog = Get-Content "CHANGELOG.md" -Raw -Encoding UTF8
+          $escapedTag = [regex]::Escape($tag)
+          $section = ""
+          if ($changelog -match "(?ms)^## \[$escapedTag\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)") {
+            $section = $Matches[1].Trim().TrimEnd('-').Trim()
+          }
+          if ([string]::IsNullOrWhiteSpace($section)) {
+            $section = "Veja o arquivo `CHANGELOG.md` para a lista de alterações desta versão."
+          }
+
+          $notes = @(
+            "## Hive Queen Launcher — $tag"
+            ""
+            $section
+            ""
+            "---"
+            "- **Requisito:** [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)"
+            "- **Integridade:** Verifique o hash em `SHA256SUMS.txt` (compilado via GitHub Actions com Build Provenance Attestation)."
+            "- **Créditos:** Fork endurecido baseado em `AmericasLauncher` (`GPL-2.0-only`)."
+          ) -join "`n"
+          Set-Content -Path "dist/RELEASE_NOTES.md" -Value $notes -Encoding UTF8
+
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           "zip=$zip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
@@ -66,11 +89,4 @@ jobs:
           files: |
             ${{ steps.pkg.outputs.zip }}
             dist/SHA256SUMS.txt
-          body: |
-            ## Hive Queen Launcher (`${{ steps.pkg.outputs.tag }}`)
-
-            Built transparently on GitHub-hosted Windows runners with reproducible build provenance attestation.
-
-            - **Upstream origin & credit:** Forked and hardened from `AmericasLauncher` under `GPL-2.0-only`.
-            - **Requires:** [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0).
-            - **SmartScreen notice:** Because this open-source binary is not signed with a commercial EV certificate, Windows SmartScreen may show a warning on first run. Verify `SHA256SUMS.txt` and the GitHub Attestation, or compile locally from source with `dotnet build src/HiveQueen/HiveQueen.csproj -c Release`.
+          body_path: dist/RELEASE_NOTES.md

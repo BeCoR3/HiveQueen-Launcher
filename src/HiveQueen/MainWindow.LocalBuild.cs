@@ -48,6 +48,57 @@ public partial class MainWindow
                 return;
             }
 
+            // First-time PC onboarding: if Rust (cargo.exe) is missing and no pre-built binary exists locally,
+            // offer either safe official Rust/Git/C++ provisioning OR downloading the official SHA-256 pre-compiled release!
+            if (DependencyService.FindCargoToolchain() == null &&
+                !File.Exists(Path.Combine(repoDir, "target", "release", "larp.exe")))
+            {
+                var ask = LocBox.Show(
+                    this,
+                    "O compilador Rust (cargo) ainda não está instalado neste PC.\n\n" +
+                    "• Clique em [Sim] para instalar oficialmente o Rust, Git e C++ Build Tools (via Microsoft Winget) e compilar o código.\n" +
+                    "• Clique em [Não] para baixar e instalar a Release Pré-Compilada Oficial do HiveQueen-Larp (verificada com SHA-256, sem precisar instalar Rust).\n" +
+                    "• Clique em [Cancelar] para voltar.",
+                    "Primeira Instalação — Rust ou Release Pré-Compilada",
+                    MessageBoxButton.YesNoCancel,
+                    MessageBoxImage.Question);
+
+                if (ask == MessageBoxResult.Cancel)
+                {
+                    _cnfNote = "Operação cancelada pelo usuário.";
+                    return;
+                }
+                if (ask == MessageBoxResult.No)
+                {
+                    _cnfNote = "Baixando e verificando Release Pré-Compilada Oficial (SHA-256)...";
+                    UpdateCnfState();
+                    var okPrebuilt = await ToolchainProvisioningService.InstallOfficialPrebuiltLarpAsync(
+                        this, CnfFolderPath, _config.GameFolder, CnfLog);
+                    if (okPrebuilt)
+                    {
+                        DeployCleanCnfLaunchScripts(repoDir, CnfFolderPath);
+                        _config.CnfTag = "release-oficial";
+                        _configService.Save(_config);
+                        UpdateHomeSecurityStatus();
+                        _cnfNote = $"HiveQueen-Larp instalado via Release Oficial verificada (SHA-256) em {CnfFolderPath}.";
+                    }
+                    else
+                    {
+                        _cnfNote = "Instalação da Release Pré-Compilada cancelada ou falhou.";
+                    }
+                    return;
+                }
+
+                _cnfNote = "Instalando ferramentas oficiais (Rust / Git / C++ Build Tools)...";
+                UpdateCnfState();
+                var okTools = await ToolchainProvisioningService.ProvisionMissingToolchainAsync(this, CnfLog);
+                if (!okTools)
+                {
+                    _cnfNote = "Ferramentas de compilação não instaladas.";
+                    return;
+                }
+            }
+
             _cnfNote = $"Compilando {repoDir} (cargo build --release -p larp)...";
             UpdateCnfState();
             var (code, targetDir) = await RunCargoReleaseBuildAsync(repoDir, Paths.HiveQueenLarpSlug, "larp", CnfLog);
