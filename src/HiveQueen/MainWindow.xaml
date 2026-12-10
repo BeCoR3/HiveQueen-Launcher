@@ -1472,6 +1472,7 @@
                                                         <Button Style="{StaticResource SecondaryButton}" Content="Abrir pasta do código-fonte" Margin="0,0,0,5" Click="CnfOpenSourceFolder_Click"/>
                                                         <Button Style="{StaticResource SecondaryButton}" Content="Abrir pasta isolada do Port" Margin="0,0,0,5" Click="CnfOpenOutputFolder_Click"/>
                                                         <Button Style="{StaticResource SecondaryButton}" Content="Alterar pasta do GTA VI" Margin="0,0,0,5" Click="CnfChangeGameFolder_Click"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="Pré-compilar Pipelines (sem jogar)" Margin="0,0,0,5" ToolTip="Compila e salva os pipelines conhecidos e fecha sozinho (LARP_PRELOAD=1)." Click="CnfPreload_Click"/>
                                                         <Button x:Name="CnfPinHashButton" Style="{StaticResource SecondaryButton}" Content="Registrar SHA-256 Atual" Click="CnfPinHash_Click"/>
                                                     </StackPanel>
                                                 </Border>

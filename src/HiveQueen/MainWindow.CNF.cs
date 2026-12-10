@@ -514,6 +514,13 @@ public partial class MainWindow
             ["LARP_DATA_DIR"] = dataDir,
             ["LARP_CACHE_DIR"] = cacheDir
         };
+        ApplyPipelineTurbo(env, CnfLog);
+        if (_cnfPreloadNext)
+        {
+            _cnfPreloadNext = false;
+            env["LARP_PRELOAD"] = "1";
+            CnfLog("[PIPELINES] Modo pré-compilação: compila, salva no cache e fecha sozinho.");
+        }
         if (Directory.Exists(shaderDir))
             env["LARP_SHADER_REPLACE"] = shaderDir;
         else
@@ -628,6 +635,32 @@ public partial class MainWindow
     }
 
     private void CnfStop_Click(object sender, RoutedEventArgs e) => _cnfCts?.Cancel();
+
+    private bool _cnfPreloadNext;
+
+    private void CnfPreload_Click(object sender, RoutedEventArgs e)
+    {
+        CnfGearMenu.IsOpen = false;
+        _cnfPreloadNext = true;
+        _ = CnfLaunchDirectAsync("series-x");
+    }
+
+    /// <summary>
+    /// Pipeline turbo: workers at normal priority while the title is held at its menu
+    /// (upstream default is below-normal) and worker count scaled to CPU and RAM (~1 GB each).
+    /// User-set variables always win.
+    /// </summary>
+    internal static void ApplyPipelineTurbo(IDictionary<string, string?> env, Action<string> log)
+    {
+        var logical = Environment.ProcessorCount;
+        var ramGib = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 30;
+        var threads = Math.Clamp(Math.Min(logical, (int)Math.Max(4, ramGib / 2)), 2, 32);
+        if (Environment.GetEnvironmentVariable("LARP_PIPELINE_HOLD_PRIORITY") == null)
+            env["LARP_PIPELINE_HOLD_PRIORITY"] = "normal";
+        if (Environment.GetEnvironmentVariable("LARP_PRELOAD_THREADS") == null)
+            env["LARP_PRELOAD_THREADS"] = threads.ToString();
+        log($"[PIPELINES] Turbo: {threads} workers (CPU {logical} / RAM {ramGib} GB), prioridade normal durante o carregamento.");
+    }
 
     private static string? CnfSavesPath => FindSavesFolderIn(Path.Combine(CnfFolderPath, "data"));
 

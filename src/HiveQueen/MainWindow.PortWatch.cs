@@ -506,6 +506,7 @@ public partial class MainWindow
             ["XCL_DEVICE_TYPE"] = consoleMode == "series-s" ? "lockhart" : "anaconda"
         };
         if (Directory.Exists(shaderDir)) env["LARP_SHADER_REPLACE"] = shaderDir;
+        ApplyPipelineTurbo(env, PwLog);
 
         var args = await BuildPortWatchLaunchArgsAsync(exe, gameExe, consoleMode);
         var cts = new CancellationTokenSource();
