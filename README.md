@@ -33,3 +33,8 @@ Como este é um projeto open-source sem certificado comercial EV pago, o Windows
   dotnet build src\HiveQueen\HiveQueen.csproj -c Release
   dotnet publish src\HiveQueen\HiveQueen.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
   ```
+- Se preferir baixar o compilado oficial via **GitHub Actions** estão logo abaixo:
+https://github.com/BeCoR3/HiveQueen-Launcher/releases/download/v2.0.0/HiveQueen-Launcher-v2.0.0-windows-x64.zip sha256:8e590762f2aaf1d4c87e02a9169367cc5e24367892771338530ba8f099552f5c
+https://github.com/BeCoR3/HiveQueen-Launcher/releases/download/v2.0.0/SHA256SUMS.txt sha256:f62552da7195e32a369ac660e3547ba80515ccd18f96cece8670e1187ab02442
+https://github.com/BeCoR3/HiveQueen-Launcher/archive/refs/tags/v2.0.0.zip 
+https://github.com/BeCoR3/HiveQueen-Launcher/archive/refs/tags/v2.0.0.tar.gz
