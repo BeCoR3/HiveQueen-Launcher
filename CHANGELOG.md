@@ -1,8 +1,14 @@
 # Changelog — Hive Queen Launcher
 
+## v2.0.0 (2026-12-10)
+- **Redesign Dark Cyber-Hive:** tema escuro Obsidiana + Ouro Elétrico, papel de parede hexagonal 3D em carbono, emblema vetorial flutuante (zero caixa) e ícone multi-resolução transparente (`16/32/48/256`).
+- **100% Ícones Vetoriais SVG:** removidos emojis da barra lateral e dos cartões principais; aba `Builds Customizadas` destacada.
+- **Campo Híbrido (`GitSourceService.cs`):** aceita pasta local (`C:\...`) ou URL Git (`https://...` / `http://...`) com `git fetch` seguro e compilação auditada.
+- **Instalador de Componentes Oficiais (`OfficialComponentsService.cs`):** instalação opt-in de DLSS, DLSS-G (DriverStore WHQL) e Streamline SDK x64 por port, com validação obrigatória Win32 Authenticode.
+- **Controles de HDR10 & Frame Generation:** toggle `LARP_HDR=1`, `LARP_HDR_PAPER_WHITE`, `LARP_HDR_MAX_NITS` e seletor `LARP_FG_BACKEND`.
+- **GitHub Actions (`.github/workflows/release-hivequeen.yml`):** build reproduzível na nuvem com `SHA256SUMS.txt` e *Build Provenance Attestation*.
+
 ## v1.0.0 (2026-12-08)
-- **Sincronizado com Hive Queen CNF-Larp `v1.0.0`** (base `larpcity/larp@37fa8a2` / `v1.2.6-rc.1`).
-- **Novo `NvProfileService.cs`:** gerenciamento transparente e opt-in do Perfil NVIDIA Shader Heap (`0x001ABC0F`) carregando `nvapi64.dll` exclusivamente de `System32` (`LOAD_LIBRARY_SEARCH_SYSTEM32`), com diálogo de confirmação explícito (1024 MB / 2048 MB / Remover) e consulta somente leitura.
-- **Novo MFG Opt-In com Trava SHA-256:** na aba CNF (`2b. Opções Avançadas`), permite que usuários de placas RTX 20/30 selecionem manualmente uma DLL MFG auditada, exibindo caminho completo + SHA-256 fixado e validando o hash tanto no Launcher quanto dentro do `larp.exe` (`HIVEQUEEN_EXPLICIT_MFG_DLL` + `HIVEQUEEN_EXPLICIT_MFG_SHA256`).
-- **Padrão `CnfSourceDir`** atualizado para `C:\GTA 6 ORIGIN\HiveQueen-CNF-Fork`.
-- **Versão do assembly** unificada para `1.0.0`.
+- Rebranding completo a partir do `AmericasLauncher` (`GPL-2.0-only`).
+- Adicionado `SecurityService.ScanRepoForBreaches` e manifesto SHA-256 (`security-manifest.json`).
+- Adicionado `NvProfileService.cs` (`System32\nvapi64.dll`, `0x001ABC0F`) e MFG Opt-In com trava SHA-256.

@@ -5,3 +5,8 @@ obj/
 *.suo
 publish/
 *.log
+dist/
+dlss/
+streamline/
+config.json
+security-manifest.json

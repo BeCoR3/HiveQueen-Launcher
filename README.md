@@ -1,18 +1,35 @@
-# Hive Queen Launcher — v1.0.0
+# Hive Queen Launcher — v2.0.0 (Cyber-Hive Edition)
 
-Launcher offline, auditado e focado em segurança para executar o fork endurecido **Hive Queen CNF-Larp (`v1.0.0`, base `larpcity/larp@37fa8a2` / `v1.2.6-rc.1`)**.
+Launcher Windows (WPF / .NET 8) focado em **segurança, transparência e execução offline**, criado como fork endurecido (*hardened*) do **AmericasLauncher** sob a licença **GPL-2.0-only**.
 
-## Principais Recursos (v1.0.0)
-- **100% Offline & Sem Downloads Ocultos:** Não baixa executáveis, zips ou patches de terceiros automaticamente.
-- **Trava de Integridade SHA-256 (`security-manifest.json`):** Verifica o SHA-256 do `larp.exe` **e** da pasta `shader-replace` antes de cada execução; bloqueia imediatamente qualquer divergência.
-- **Scanner de Brechas Pré-Build (`SecurityService.ScanRepoForBreaches`):** Audita o repositório fonte antes de compilar (bloqueia scripts `.bat` perigosos, manipulação do Windows Defender, UAC oculto, `PEB.Ldr`, DLL hijacking, etc.).
-- **Lançamento Direto do `larp.exe`:** Elimina a dependência de scripts `.bat` — passa `LARP_GAME_DIR`, `LARP_DATA_DIR`, `LARP_CACHE_DIR` e `LARP_SHADER_REPLACE` diretamente ao processo.
-- **Opções Avançadas (Opt-In Transparente — Desligadas por Padrão):**
-  1. **Perfil NVIDIA Shader Heap (`0x001ABC0F`):** Permite consultar, aplicar (`1024 MB` / `2048 MB`) ou remover o perfil DRS do `larp.exe` usando exclusivamente `System32\nvapi64.dll` (`LOAD_LIBRARY_SEARCH_SYSTEM32`), mediante diálogo de confirmação transparente — mantendo o `larp.exe` 100% somente leitura e eliminando scripts `.bat` de Admin.
-  2. **MFG Unlocker para Placas RTX 20/30 (Opt-In com Trava SHA-256):** Desativado por padrão. Usuários que precisem de MFG em GPUs mais antigas podem selecionar manualmente sua própria DLL auditada; o Hive Queen fixa o SHA-256 e passa `HIVEQUEEN_EXPLICIT_MFG_DLL` + `HIVEQUEEN_EXPLICIT_MFG_SHA256` ao `larp.exe`, que recalcula o hash em disco antes de carregar e recusa qualquer divergência.
+---
 
-## Compilação
-```powershell
-dotnet build src\HiveQueen\HiveQueen.csproj -c Release
-dotnet publish src\HiveQueen\HiveQueen.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
-```
+## Créditos e Licença
+- **Projeto original:** Baseado no código-fonte open-source de **AmericasLauncher** (todos os créditos aos autores originais preservados no histórico Git e nos cabeçalhos `SPDX-License-Identifier: GPL-2.0-only`).
+- **Licença:** GNU General Public License v2.0 (`GPL-2.0-only`) — veja o arquivo [`LICENSE`](LICENSE).
+- **Modificações deste fork:** Rebranding completo para **Hive Queen (Cyber-Hive Dark UI)**, remoção de downloads automáticos não auditados e patches externos, adição de scanner de brechas pré-build, manifesto criptográfico SHA-256, gerenciamento transparente de Perfil NVIDIA, instalador oficial de componentes com validação Authenticode e suporte a origem híbrida (pasta local ou URL Git). Veja o histórico detalhado em [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## Principais Recursos (v2.0.0)
+- **Design Dark Cyber-Hive (Obsidiana & Ouro Elétrico):** interface escura de alto contraste, ícones vetoriais SVG (zero emojis) e emblema integrado sem caixa.
+- **100% Transparente & Offline-First:** zero downloads ocultos e zero telemetria; nada é baixado sem confirmação explícita do usuário.
+- **Scanner de Brechas Pré-Build (`SecurityService.ScanRepoForBreaches`):** varre o código-fonte antes de compilar e bloqueia scripts `.bat` perigosos, manipulação do Windows Defender, UAC oculto, `PEB.Ldr` spoofing, `/DELAYLOAD:winmm.dll`, escrita oculta no driver NVIDIA e Unicode Bidi.
+- **Manifesto de Integridade SHA-256 (`security-manifest.json`):** valida o SHA-256 do executável **e** da pasta `shader-replace` antes de cada lançamento.
+- **Origem Híbrida (Pasta Local ou Link Git):** aceita tanto uma pasta local (`C:\...`) quanto uma URL Git (`https://...` / `http://...`), com `git fetch` seguro e compilação local auditada.
+- **Componentes Oficiais por Port (`OfficialComponentsService`):** instalação opt-in de `nvngx_dlss.dll` (`github.com/NVIDIA/DLSS`), `nvngx_dlssg.dll` (DriverStore local WHQL) e `NVIDIA Streamline SDK x64` (`github.com/NVIDIAGameWorks/Streamline`) com validação obrigatória **Win32 Authenticode** (`NVIDIA Corporation` / `Microsoft WHQL`).
+- **Opções Avançadas Opt-In:**
+  - **Perfil NVIDIA Shader Heap (`0x001ABC0F`):** usa exclusivamente `System32\nvapi64.dll` mediante confirmação explícita.
+  - **HDR10 (`LARP_HDR=1`, Paper White, Max Nits)** e seletor de **Backend Frame Generation** (`auto` / `ngx` / `streamline`).
+  - **MFG Unlocker (RTX 20/30 — Opt-In):** desligado por padrão; só carrega DLL selecionada manualmente com trava dupla de SHA-256.
+
+---
+
+## Aviso sobre Windows SmartScreen e Compilação Própria
+Como este é um projeto open-source sem certificado comercial EV pago, o Windows SmartScreen pode exibir o aviso padrão na primeira execução de uma release baixada do GitHub.
+- Todas as releases oficiais são compiladas automaticamente via **GitHub Actions** (`.github/workflows/release-hivequeen.yml`) com **`SHA256SUMS.txt`** e **GitHub Build Provenance Attestation**.
+- Se preferir compilar você mesmo a partir do código-fonte (requer [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)):
+  ```powershell
+  dotnet build src\HiveQueen\HiveQueen.csproj -c Release
+  dotnet publish src\HiveQueen\HiveQueen.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
+  ```
