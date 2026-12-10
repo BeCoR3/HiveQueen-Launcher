@@ -806,7 +806,7 @@
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="M13,2 L3,14 L12,14 L11,22 L21,10 L12,10 Z" Width="16" Height="16" Stretch="Uniform" Stroke="#F59E0B" StrokeThickness="2" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Darner — Hive Queen" VerticalAlignment="Center"/>
+                                <TextBlock Text="Darner" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 
@@ -815,7 +815,7 @@
                                      Checked="Nav_Checked">
                             <StackPanel Orientation="Horizontal">
                                 <Path Data="M3,18 L5,9 L12,13 L19,9 L21,18 Z M4,21 L20,21" Width="16" Height="16" Stretch="Uniform" Stroke="#D97706" StrokeThickness="2" Fill="Transparent" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="CNF-Larp — Hive Queen" VerticalAlignment="Center"/>
+                                <TextBlock Text="CNF-Larp" VerticalAlignment="Center"/>
                             </StackPanel>
                         </RadioButton>
 
@@ -874,6 +874,8 @@
                                    Foreground="#4ADE80"
                                    HorizontalAlignment="Center"
                                    Margin="0,0,0,6"/>
+                        <Button Style="{StaticResource SecondaryButton}" Content="Verificar Atualização" FontSize="11.5" Padding="10,5" Margin="0,0,0,6"
+                                ToolTip="Consulta manualmente a última release do HiveQueen-Launcher e exibe as notas (zero auto-update)." Click="LauncherCheckUpdate_Click"/>
                         <TextBlock x:Name="SidebarVersionText"
                                    Text=""
                                    FontSize="11.5"
@@ -1996,6 +1998,7 @@
                           <TextBlock x:Name="CnfStatusText" Text="" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,2,0,10"/>
                           <WrapPanel>
                             <Button x:Name="CnfGitSyncButton" Style="{StaticResource SecondaryButton}" Content="Atualizar do Git (Fetch)" Margin="0,0,10,6" Click="CnfGitSync_Click"/>
+                            <Button Style="{StaticResource SecondaryButton}" Content="Verificar Release (Notas)" Margin="0,0,10,6" ToolTip="Consulta manualmente a última release em BeCoR3/HiveQueen-Larp sem atualizar automaticamente." Click="CnfCheckRelease_Click"/>
                             <Button x:Name="CnfBuildLocalButton" Style="{StaticResource HoneyPrimaryButton}" Content="Auditar, Compilar &amp; Registrar SHA-256" Margin="0,0,10,6" Click="CnfBuildLocal_Click"/>
                             <Button x:Name="CnfPinHashButton" Style="{StaticResource SecondaryButton}" Content="Registrar SHA-256 Atual" Margin="0,0,10,6" Click="CnfPinHash_Click"/>
                             <Button Style="{StaticResource SecondaryButton}" Content="Pasta do Jogo" Margin="0,0,10,6" Click="CnfChangeGameFolder_Click"/>

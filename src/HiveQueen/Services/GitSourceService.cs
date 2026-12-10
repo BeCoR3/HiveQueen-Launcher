@@ -93,7 +93,7 @@ public static class GitSourceService
             {
                 log($"[GIT] Atualizando repositório em {targetDir}...");
                 await ProcessRunner.RunAsync(git, $"-c http.sslBackend=openssl remote set-url origin \"{input}\"", targetDir, log, ct);
-                var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch origin --tags", targetDir, log, ct);
+                var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch origin --no-tags", targetDir, log, ct);
                 if (rc != 0)
                 {
                     log($"[AVISO][GIT] git fetch retornou código {rc} (continuando com a cópia local existente).");
@@ -116,8 +116,8 @@ public static class GitSourceService
 
         if (fetchUpdates && Directory.Exists(Path.Combine(input, ".git")))
         {
-            log($"[GIT] Buscando atualizações remotas (git fetch --tags) em {input}...");
-            var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch --all --tags", input, log, ct);
+            log($"[GIT] Buscando atualizações remotas (git fetch --all --no-tags) em {input}...");
+            var rc = await ProcessRunner.RunAsync(git, "-c http.sslBackend=openssl fetch --all --no-tags", input, log, ct);
             if (rc == 0)
                 log("[OK][GIT] Fetch concluído (suas alterações locais foram preservadas; revise antes de fazer merge/rebase).");
             else
