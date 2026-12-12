@@ -1,16 +1,30 @@
-# Hive Queen Launcher — v2.2.0 (Cyber-Hive Edition)
+# Hive Queen Launcher — v2.3.0 (Cyber-Hive Edition)
 
 Launcher Windows (WPF / .NET 8) focado em **segurança, isolamento total entre ports, transparência e contenção contra supply-chain**, criado como fork endurecido (*hardened*) do **AmericasLauncher** sob a licença **GPL-2.0-only**.
 
-> **Download Oficial (Compilado via GitHub Actions + `SHA256SUMS.txt`):**
-> Acesse a aba [**Releases**](https://github.com/BeCoR3/HiveQueen-Launcher/releases) e baixe o arquivo `HiveQueen-Launcher-v2.2.0-windows-x64.zip`.
+---
+
+## ⬇️ DOWNLOAD DIRETO DO LAUNCHER (1 CLIQUE)
+
+### 👉 [**CLIQUE AQUI PARA BAIXAR O `.ZIP` DIRETO (`HiveQueen-Launcher-windows-x64.zip`)**](https://github.com/BeCoR3/HiveQueen-Launcher/releases/latest/download/HiveQueen-Launcher-windows-x64.zip)
+
+*Não precisa procurar a aba Releases — o link acima baixa sempre a última versão compilada direto no seu navegador.*
+*(Para conferir todas as versões e o `SHA256SUMS.txt`, veja também a aba [**Releases**](https://github.com/BeCoR3/HiveQueen-Launcher/releases).)*
+
+---
+
+## Novidades da v2.3.0
+* **Darner (TrustNo1 `v2026.12.11.02`) em Destaque no Topo (#1 Platina):** integrado ao lado do **HiveQueen-Larp** com todas as camadas de proteção Hive Queen (`DARNER_UPDATE_CHECK=0`, isolamento `DARNER_HOME`, SHA-256 pinning e Shared Save Vault).
+* **Neutralização Automática Pré-Compilação (Hive-Shield):** ao sincronizar ou compilar qualquer port (como Darner ou LarpCity), o Launcher remove automaticamente scripts `.bat`/`.ps1` perigosos ou de elevação (`*Defender-Exclusion*.bat`, `*RunAsAdmin*.bat`, `Add-MpPreference` / `ExclusionPath`) antes de auditar e compilar, sem precisar manter um fork separado só para remover scripts.
+* **Botão "Sanitizar Build" (Limpeza Completa):** novo botão vermelho em todas as builds (inclusive em ports bloqueados/quarentena) que remove **toda a cadeia de arquivos** da build escolhida (pasta isolada de instalação/cache, código-fonte Git isolado, cache Rust `CargoTarget` e registro SHA-256), preservando 100% os seus saves no **Shared Save Vault** e a pasta do jogo.
+* **Quarentena de Segurança (`VODKA`):** animação de grades/cadeado e bloqueio total de sincronização, compilação e execução para builds com brechas abertas no launcher/updater.
 
 ---
 
 ## Guia Rápido: Como Usar pela Primeira Vez
 
 ### 1. Instalação da Base (`C:\GTA 6 ORIGIN`) e Atalho na Área de Trabalho
-1. Extraia o `.zip` baixado da aba [**Releases**](https://github.com/BeCoR3/HiveQueen-Launcher/releases) em qualquer pasta (ou compile pelo código-fonte) e execute o **`HiveQueen.exe`**.
+1. Clique no link [**Baixar `.ZIP` Direto**](https://github.com/BeCoR3/HiveQueen-Launcher/releases/latest/download/HiveQueen-Launcher-windows-x64.zip) acima, extraia em qualquer pasta e execute o **`HiveQueen.exe`**.
    *(Nota: se o Windows pedir o [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0), instale-o uma única vez).*
 2. Na primeira abertura fora da pasta base, o Launcher pergunta de forma transparente se você deseja criar a estrutura centralizada em **`C:\GTA 6 ORIGIN\HiveQueen`** e enviar o atalho **`Hive Queen Launcher`** para a sua **Área de Trabalho** (usando apenas APIs nativas do Windows/.NET, zero scripts ocultos `.bat`/`.ps1` para não gerar falsos positivos de antivírus).
 3. Você também pode refazer isso a qualquer momento em **Configurações → Instalar / Sincronizar em `C:\GTA 6 ORIGIN`** ou **Enviar Atalho para Área de Trabalho**.

@@ -31,8 +31,11 @@ public partial class MainWindow
         {
             Entry = entry;
             (PlateBackground, PlateBorder, RankBadgeBackground, RankBadgeBorder, RankBadgeForeground, TierAccentForeground, HasMetallicSheen) =
-                BuildTierTheme(entry.Tier);
+                entry.IsQuarantined ? BuildQuarantineTheme() : BuildTierTheme(entry.Tier);
         }
+
+        public bool IsQuarantined => Entry.IsQuarantined;
+        public bool NotQuarantined => !Entry.IsQuarantined;
 
         public Brush PlateBackground { get; }
         public Brush PlateBorder { get; }
@@ -42,9 +45,15 @@ public partial class MainWindow
         public Brush TierAccentForeground { get; }
         public bool HasMetallicSheen { get; }
 
-        public string RankTierLabel => $"{Entry.RankLabel} {Entry.LocalizedTierLabel}";
-        public string SubLabel => $"{Entry.LocalizedTierLabel} · {Entry.ProgressText}";
-        public string GitTooltip => Entry.HasGitUrl ? $"Abrir Git: {Entry.GitUrl}" : "Sem repositório Git";
+        public string RankTierLabel => Entry.IsQuarantined
+            ? "BLOQUEADO · SOB REVISÃO"
+            : $"{Entry.RankLabel} {Entry.LocalizedTierLabel}";
+        public string SubLabel => Entry.IsQuarantined
+            ? "SOB REVISÃO · BLOQUEADO"
+            : $"{Entry.LocalizedTierLabel} · {Entry.ProgressText}";
+        public string GitTooltip => Entry.IsQuarantined
+            ? "BLOQUEADO — Sob revisão de segurança"
+            : (Entry.HasGitUrl ? $"Abrir Git: {Entry.GitUrl}" : "Sem repositório Git");
 
         public bool IsSelected
         {
@@ -58,6 +67,16 @@ public partial class MainWindow
         }
 
         public event PropertyChangedEventHandler? PropertyChanged;
+
+        private static (Brush Bg, Brush Border, Brush BadgeBg, Brush BadgeBorder, Brush BadgeFg, Brush AccentFg, bool Sheen)
+            BuildQuarantineTheme() => (
+                MakeGrad("#2E0B10", "#190609", "#24080C"),
+                MakeSolid("#DC2626"),
+                MakeSolid("#44DC2626"),
+                MakeSolid("#EF4444"),
+                MakeSolid("#FECACA"),
+                MakeSolid("#FCA5A5"),
+                false);
 
         private static (Brush Bg, Brush Border, Brush BadgeBg, Brush BadgeBorder, Brush BadgeFg, Brush AccentFg, bool Sheen)
             BuildTierTheme(PortWatchTier tier) => tier switch
@@ -163,12 +182,62 @@ public partial class MainWindow
                 IsSelected = selectedSlug != null && string.Equals(port.Slug, selectedSlug, StringComparison.OrdinalIgnoreCase)
             };
             _portWatchNavItems.Add(item);
-            if (_homePortWatchTopItems.Count < 4)
+            if (!port.IsQuarantined && _homePortWatchTopItems.Count < 4)
                 _homePortWatchTopItems.Add(new PortWatchNavItem(port));
         }
 
         if (HomePortWatchUpdatedText != null)
             HomePortWatchUpdatedText.Text = $"· {PortWatchService.LastUpdatedLabel}";
+        UpdateHomeDarnerStatus();
+    }
+
+    private void UpdateHomeDarnerStatus()
+    {
+        if (HomeDarnerStatusText == null) return;
+        var darner = PortWatchService.GetBySlug(PortWatchService.DarnerSlug);
+        if (darner == null) return;
+        var exe = PortWatchService.FindInstalledExecutable(darner);
+        if (exe != null && File.Exists(exe))
+        {
+            var sha = SecurityService.ComputeSha256(exe)[..12] + "...";
+            HomeDarnerStatusText.Text = $"Pronto (isolado · Hardened): {exe} (SHA-256: {sha})";
+        }
+        else
+        {
+            HomeDarnerStatusText.Text = $"Não compilado ainda em {darner.IsolatedInstallDir}. Clique em 'Ajustes & Compilar' para auditar e compilar.";
+        }
+    }
+
+    private void OpenDarnerNav_Click(object sender, RoutedEventArgs e)
+    {
+        var darner = PortWatchService.GetBySlug(PortWatchService.DarnerSlug);
+        if (darner != null) SelectPortWatchEntry(darner);
+    }
+
+    private void DarnerFeaturedGit_Click(object sender, RoutedEventArgs e)
+    {
+        if (!GitSourceService.OpenGitUrlInBrowser(PortWatchService.DarnerGitUrl, out var err) && err != null)
+            LocBox.Show(this, err, "Git", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    private void HomePlayDarnerX_Click(object sender, RoutedEventArgs e)
+    {
+        var darner = PortWatchService.GetBySlug(PortWatchService.DarnerSlug);
+        if (darner == null) return;
+        SelectPortWatchEntry(darner);
+        var exe = PortWatchService.FindInstalledExecutable(darner);
+        if (exe != null && File.Exists(exe))
+            _ = LaunchPortWatchAsync("series-x");
+    }
+
+    private void HomePlayDarnerS_Click(object sender, RoutedEventArgs e)
+    {
+        var darner = PortWatchService.GetBySlug(PortWatchService.DarnerSlug);
+        if (darner == null) return;
+        SelectPortWatchEntry(darner);
+        var exe = PortWatchService.FindInstalledExecutable(darner);
+        if (exe != null && File.Exists(exe))
+            _ = LaunchPortWatchAsync("series-s");
     }
 
     private void PwLog(string msg) => _pwLogQueue.Enqueue(msg);
@@ -237,6 +306,13 @@ public partial class MainWindow
         PwDetailsText.Text = entry.Details;
         PwInstallDirBox.Text = entry.IsolatedInstallDir;
 
+        if (PwQuarantineBanner != null)
+        {
+            PwQuarantineBanner.Visibility = entry.IsQuarantined ? Visibility.Visible : Visibility.Collapsed;
+            if (entry.IsQuarantined && PwQuarantineReasonText != null)
+                PwQuarantineReasonText.Text = entry.QuarantineReason ?? "Port bloqueado sob revisão de segurança.";
+        }
+
         var effectiveSource = PortWatchService.GetEffectiveSource(entry, _config);
         if (!PwSourceBox.IsKeyboardFocusWithin)
             PwSourceBox.Text = effectiveSource;
@@ -247,6 +323,25 @@ public partial class MainWindow
     private void UpdatePortWatchControlsState()
     {
         if (_selectedPortWatch is not { } entry || PwStatusText == null) return;
+
+        if (entry.IsQuarantined)
+        {
+            PwStatusText.Text = "BLOQUEADO POR QUARENTENA DE SEGURANÇA — Sincronização, compilação e execução impedidas (Sob Revisão).";
+            PwSharedSaveStatusText.Text = "Shared Save Vault: bloqueado para este port em quarentena.";
+            PwPlayXButton.IsEnabled = false;
+            PwPlaySButton.IsEnabled = false;
+            PwStopButton.IsEnabled = false;
+            PwGitSyncButton.IsEnabled = false;
+            PwBuildButton.IsEnabled = false;
+            PwSyncSaveButton.IsEnabled = false;
+            if (PwSanitizeButton != null) PwSanitizeButton.IsEnabled = !_pwBusy && !_pwRunning;
+            PwSourceBox.IsEnabled = false;
+            if (PwBrowseSourceButton != null) PwBrowseSourceButton.IsEnabled = false;
+            return;
+        }
+
+        PwSourceBox.IsEnabled = true;
+        if (PwBrowseSourceButton != null) PwBrowseSourceButton.IsEnabled = true;
 
         var exe = PortWatchService.FindInstalledExecutable(entry);
         var installed = exe != null && File.Exists(exe);
@@ -276,6 +371,8 @@ public partial class MainWindow
         PwGitSyncButton.IsEnabled = !_pwBusy && !_pwRunning;
         PwBuildButton.IsEnabled = !_pwBusy && !_pwRunning;
         PwSyncSaveButton.IsEnabled = !_pwBusy && !_pwRunning;
+        if (PwSanitizeButton != null) PwSanitizeButton.IsEnabled = !_pwBusy && !_pwRunning;
+        UpdateHomeDarnerStatus();
     }
 
     private async void PortWatchManualRefresh_Click(object sender, RoutedEventArgs e)
@@ -337,9 +434,19 @@ public partial class MainWindow
         PwSourceBox.Text = dlg.FolderName;
     }
 
+    private bool RejectIfQuarantined(PortWatchEntry entry, string action)
+    {
+        if (!entry.IsQuarantined) return false;
+        var msg = $"[QUARENTENA] Ação '{action}' bloqueada para {entry.Name}.\n\n{entry.QuarantineReason}";
+        PwLog(msg);
+        LocBox.Show(this, msg, $"Hive Queen — Quarentena ({entry.Name})", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return true;
+    }
+
     private async void PwGitSync_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedPortWatch is not { } entry || _pwBusy || _pwRunning) return;
+        if (RejectIfQuarantined(entry, "Git Sync")) return;
         _pwBusy = true;
         UpdatePortWatchControlsState();
         PwLog($"=== [{entry.Name}] Git Sync (Isolado: {entry.IsolatedSourceDir}) ===");
@@ -348,6 +455,7 @@ public partial class MainWindow
             var resolved = await GitSourceService.ResolveOrSyncPortAsync(entry.Slug, entry.GitUrl, _config, fetchUpdates: true, PwLog);
             if (resolved != null)
             {
+                SecurityService.NeutralizeUnsafeScripts(resolved, PwLog);
                 var rev = await GitSourceService.GetHeadRevisionAsync(resolved);
                 if (!string.IsNullOrWhiteSpace(rev))
                 {
@@ -367,6 +475,7 @@ public partial class MainWindow
     private async void PwBuild_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedPortWatch is not { } entry || _pwBusy || _pwRunning) return;
+        if (RejectIfQuarantined(entry, "Auditar & Compilar")) return;
         _pwBusy = true;
         UpdatePortWatchControlsState();
         PwLog($"=== [{entry.Name}] Auditoria & Compilação Isolada ===");
@@ -378,6 +487,9 @@ public partial class MainWindow
                 PwLog("[ERRO] Não foi possível resolver o código-fonte.");
                 return;
             }
+
+            // Strip any Windows Defender exclusion .bat before auditing/building (Hive Queen Hardening)
+            SecurityService.NeutralizeUnsafeScripts(repoDir, PwLog);
 
             var (proceed, breachCount) = await SecurityService.RunPreBuildBreachGateAsync(this, repoDir, PwLog, showGreenDialog: true);
             if (!proceed)
@@ -474,6 +586,7 @@ public partial class MainWindow
     private async Task LaunchPortWatchAsync(string consoleMode)
     {
         if (_selectedPortWatch is not { } entry || _pwBusy || _pwRunning) return;
+        if (RejectIfQuarantined(entry, "Executar")) return;
         var exe = PortWatchService.FindInstalledExecutable(entry);
         if (exe == null || !File.Exists(exe)) return;
 
@@ -483,6 +596,8 @@ public partial class MainWindow
             LocBox.Show(this, "Pasta do GTA (game_scarlett_master.exe) não configurada. Selecione em Configurações.", entry.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+
+        SecurityService.NeutralizeUnsafeScripts(entry.IsolatedInstallDir, PwLog);
 
         if (!SecurityService.VerifyBinaryBeforeLaunch(this, entry.Slug, exe, $"portwatch-{entry.Slug}", PwLog))
             return;
@@ -503,9 +618,18 @@ public partial class MainWindow
             ["LARP_GAME_DIR"] = gameFolder,
             ["LARP_DATA_DIR"] = dataDir,
             ["LARP_CACHE_DIR"] = cacheDir,
+            ["DARNER_HOME"] = entry.IsolatedInstallDir,
+            ["DARNER_GAME_DIR"] = gameFolder,
+            ["DARNER_DATA_DIR"] = dataDir,
+            ["DARNER_CACHE_DIR"] = cacheDir,
+            ["DARNER_UPDATE_CHECK"] = "0",
             ["XCL_DEVICE_TYPE"] = consoleMode == "series-s" ? "lockhart" : "anaconda"
         };
-        if (Directory.Exists(shaderDir)) env["LARP_SHADER_REPLACE"] = shaderDir;
+        if (Directory.Exists(shaderDir))
+        {
+            env["LARP_SHADER_REPLACE"] = shaderDir;
+            env["DARNER_SHADER_REPLACE"] = shaderDir;
+        }
         ApplyPipelineTurbo(env, PwLog);
 
         var args = await BuildPortWatchLaunchArgsAsync(exe, gameExe, consoleMode);
@@ -594,10 +718,54 @@ public partial class MainWindow
     private async void PwSyncSaves_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedPortWatch is not { } entry || _pwBusy || _pwRunning) return;
+        if (RejectIfQuarantined(entry, "Sincronizar Saves")) return;
         var preferJunction = SharedSaveService.GetEffectiveMode(entry.Slug, _config) == SaveSyncMode.Junction;
         var res = await Task.Run(() => SharedSaveService.SyncPortSaves(entry.Slug, null, entry.IsolatedInstallDir, preferJunction, PwLog));
         PwLog($"[SAVES] {res.Message}");
         UpdatePortWatchControlsState();
+    }
+
+    private async void PwSanitizeBuild_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPortWatch is not { } entry || _pwBusy || _pwRunning) return;
+
+        var cargoTarget = Path.Combine(Paths.Root, "CargoTarget", Paths.SanitizeSlug(entry.Slug));
+        var msg =
+            $"Tem certeza que deseja SANITIZAR completamente a build '{entry.Name}'?\n\n" +
+            "Esta ação vai EXCLUIR toda a cadeia de arquivos desta build nos seguintes locais:\n" +
+            $"• Instalação/Cache/Binários: {entry.IsolatedInstallDir}\n" +
+            $"• Código-Fonte Git: {entry.IsolatedSourceDir}\n" +
+            $"• Cache de Compilação Rust: {cargoTarget}\n" +
+            $"• Entrada SHA-256 no manifesto de segurança e revisão salva.\n\n" +
+            "SEUS SAVES no Shared Save Vault e a pasta original do GTA VI NÃO serão tocados.";
+
+        if (LocBox.Show(this, msg, $"Sanitizar Build — {entry.Name}", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        _pwBusy = true;
+        UpdatePortWatchControlsState();
+        PwLog($"=== [{entry.Name}] SANITIZAÇÃO COMPLETA DA BUILD ===");
+        try
+        {
+            var result = await Task.Run(() => SecurityService.SanitizeBuild(entry.Slug, entry.IsolatedInstallDir, entry.IsolatedSourceDir, PwLog));
+
+            _config.PortInstalledRevisions.Remove(entry.Slug);
+            _config.PortSourceOverrides.Remove(entry.Slug);
+            _configService.Save(_config);
+
+            var summary = result.Errors.Count == 0
+                ? $"Sanitização concluída para {entry.Name}!\n\nDiretórios removidos: {result.DeletedDirectories}\nManifesto SHA-256 limpo: {(result.ManifestEntryRemoved ? "Sim" : "Não havia registro")}"
+                : $"Sanitização concluída com {result.Errors.Count} aviso(s):\n" + string.Join("\n", result.Errors);
+
+            PwLog($"[SANITIZAR][OK] Concluído ({result.DeletedDirectories} diretório(s) removido(s)).");
+            LocBox.Show(this, summary, $"Sanitizar Build — {entry.Name}", MessageBoxButton.OK,
+                result.Errors.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _pwBusy = false;
+            UpdatePortWatchControlsState();
+        }
     }
 
     private void PwInputBox_KeyDown(object sender, KeyEventArgs e)

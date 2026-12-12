@@ -35,6 +35,9 @@ public partial class MainWindow
                 return;
             }
 
+            // Strip unsafe .bat/.ps1 scripts before auditing/compiling
+            SecurityService.NeutralizeUnsafeScripts(repoDir, CnfLog);
+
             _cnfNote = $"Auditando segurança de {repoDir} antes de compilar...";
             UpdateCnfState();
             CnfLog($"[FONTE]   {repoDir}");
@@ -152,6 +155,60 @@ public partial class MainWindow
         {
             _cnfNote = "Erro na compilação: " + ex.Message;
             CnfLog("[!!] " + ex.Message);
+        }
+        finally
+        {
+            _cnfBusy = false;
+            UpdateCnfState();
+        }
+    }
+
+    private async void CnfSanitizeBuild_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cnfBusy || _cnfRunning) return;
+
+        var sourceDir = Paths.GetPortSourceDir(Paths.HiveQueenLarpSlug);
+        var cargoTarget = Path.Combine(Paths.Root, "CargoTarget", Paths.SanitizeSlug(Paths.HiveQueenLarpSlug));
+        var msg =
+            "Tem certeza que deseja SANITIZAR completamente a build 'HiveQueen-Larp'?\n\n" +
+            "Esta ação vai EXCLUIR toda a cadeia de arquivos desta build nos seguintes locais:\n" +
+            $"• Instalação/Cache/Binários: {CnfFolderPath}\n" +
+            $"• Código-Fonte Git isolado: {sourceDir}\n" +
+            $"• Cache de Compilação Rust: {cargoTarget}\n" +
+            "• Entrada SHA-256 no manifesto de segurança.\n\n" +
+            "SEUS SAVES no Shared Save Vault e a pasta original do GTA VI NÃO serão tocados.";
+
+        if (LocBox.Show(this, msg, "Sanitizar Build — HiveQueen-Larp", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        _cnfBusy = true;
+        _cnfNote = "Sanitizando build HiveQueen-Larp...";
+        UpdateCnfState();
+        CnfLog("=== [HiveQueen-Larp] SANITIZAÇÃO COMPLETA DA BUILD ===");
+        try
+        {
+            var result = await Task.Run(() =>
+            {
+                var r = SecurityService.SanitizeBuild(Paths.HiveQueenLarpSlug, CnfFolderPath, sourceDir, CnfLog);
+                // Also clean legacy "cnf" manifest key if present
+                var manifest = SecurityService.LoadManifest();
+                if (manifest.Remove("cnf"))
+                    SecurityService.SaveManifest(manifest);
+                return r;
+            });
+
+            _config.CnfTag = "";
+            _configService.Save(_config);
+            UpdateHomeSecurityStatus();
+
+            _cnfNote = $"Build sanitizada ({result.DeletedDirectories} diretório(s) removido(s)).";
+            CnfLog($"[SANITIZAR][OK] {_cnfNote}");
+            var summary = result.Errors.Count == 0
+                ? $"Sanitização concluída para HiveQueen-Larp!\n\nDiretórios removidos: {result.DeletedDirectories}"
+                : $"Sanitização concluída com {result.Errors.Count} aviso(s):\n" + string.Join("\n", result.Errors);
+
+            LocBox.Show(this, summary, "Sanitizar Build — HiveQueen-Larp", MessageBoxButton.OK,
+                result.Errors.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }
         finally
         {
@@ -393,9 +450,15 @@ public partial class MainWindow
         if (!string.IsNullOrWhiteSpace(requestedPackage))
             return requestedPackage;
 
-        // If the repo has crates\larp\Cargo.toml (LarpCity / larp-amd / vodka / JustCity workspace layout),
+        // If the repo has apps\darner\Cargo.toml (TrustNo1/Darner workspace layout),
+        // target "-p darner" directly.
+        if (File.Exists(Path.Combine(repoDir, "apps", "darner", "Cargo.toml")))
+            return "darner";
+
+        // If the repo has apps\larp\Cargo.toml or crates\larp\Cargo.toml (LarpCity / larp-amd / JustCity),
         // targeting "-p larp" builds only the runner binary instead of optional dev/CI tools that may fail.
-        if (File.Exists(Path.Combine(repoDir, "crates", "larp", "Cargo.toml")))
+        if (File.Exists(Path.Combine(repoDir, "apps", "larp", "Cargo.toml")) ||
+            File.Exists(Path.Combine(repoDir, "crates", "larp", "Cargo.toml")))
             return "larp";
 
         return "";
@@ -426,6 +489,7 @@ public partial class MainWindow
             preferredPackage ?? "",
             portSlug,
             cleanSlug,
+            "darner",
             "larp",
             "minixs",
             "vodka",

@@ -32,13 +32,15 @@ public sealed record PortWatchEntry(
     string Summary,
     string Details,
     string IsolatedInstallDir,
-    string IsolatedSourceDir)
+    string IsolatedSourceDir,
+    bool IsQuarantined = false,
+    string? QuarantineReason = null)
 {
     /// <summary>True when a valid Git/GitHub URL is known for this port.</summary>
     public bool HasGitUrl => !string.IsNullOrWhiteSpace(GitUrl);
 
-    /// <summary>Short rank label such as "#1" or "#2".</summary>
-    public string RankLabel => $"#{Rank}";
+    /// <summary>Short rank label such as "#1" or "BLOQ." when quarantined.</summary>
+    public string RankLabel => IsQuarantined ? "BLOQ." : $"#{Rank}";
 
     /// <summary>English tier name (translated via Localizer.T for PT-BR).</summary>
     public string TierLabel => Tier switch

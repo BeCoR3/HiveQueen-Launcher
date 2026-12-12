@@ -19,9 +19,11 @@ public static class PortWatchService
     public const string CommunityDataUrl = "https://portwatch-vi.xyz/data/community.json";
     public const string SnapshotTimestampUtc = "2026-12-10T10:49:07Z";
 
+    public const string DarnerSlug = "darner";
+    public const string DarnerGitUrl = "https://git.gtahub.st/TrustNo1/Darner";
+
     private static readonly HashSet<string> ExcludedSlugs = new(StringComparer.OrdinalIgnoreCase)
     {
-        "darner",
         "leila",
         "foxhound",
         "revictory",
@@ -31,6 +33,20 @@ public static class PortWatchService
         "victory-nvidia",
         "gimmzy"
     };
+
+    private static readonly Dictionary<string, string> QuarantinedSlugs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["vodka"] = "SOB REVISÃO DE SEGURANÇA — Sincronização, compilação e execução bloqueadas no Hive Queen. " +
+                    "Motivo: brechas no launcher/updater da Vodka (auto-updater sem assinatura criptográfica + fallback mirror git.gtahub.st, " +
+                    "PowerShell elevado oculto no pcsetup.rs e DLL hijacking UAC no reflex.rs). Use Darner ou HiveQueen-Larp.",
+        ["skuza-vodka"] = "SOB REVISÃO DE SEGURANÇA — Sincronização, compilação e execução bloqueadas no Hive Queen."
+    };
+
+    public static bool IsQuarantinedSlug(string? slug) =>
+        !string.IsNullOrWhiteSpace(slug) && QuarantinedSlugs.ContainsKey(slug.Trim());
+
+    public static string? GetQuarantineReason(string? slug) =>
+        !string.IsNullOrWhiteSpace(slug) && QuarantinedSlugs.TryGetValue(slug.Trim(), out var reason) ? reason : null;
 
     private static readonly object SyncLock = new();
     private static List<PortWatchEntry> _ports = BuildDefaultSnapshot();
@@ -78,7 +94,7 @@ public static class PortWatchService
                 .ToList();
             if (exes.Count == 0) return null;
 
-            var preferredNames = new[] { $"{entry.Slug}.exe", "larp.exe", "victory.exe", "minixs.exe", "vodka.exe", "justcity.exe" };
+            var preferredNames = new[] { $"{entry.Slug}.exe", "darner.exe", "larp.exe", "victory.exe", "minixs.exe", "justcity.exe" };
             foreach (var pref in preferredNames)
             {
                 var hit = exes.FirstOrDefault(f => string.Equals(Path.GetFileName(f), pref, StringComparison.OrdinalIgnoreCase));
@@ -137,6 +153,23 @@ public static class PortWatchService
         }
     }
 
+    private static PortWatchEntry MakeDarnerEntry(int rank) =>
+        new(
+            Rank: rank,
+            Name: "Darner (TrustNo1)",
+            Slug: DarnerSlug,
+            Tier: PortWatchEntry.TierFromRank(rank),
+            ProgressPercent: 91.5,
+            SupportsNvidia: true,
+            SupportsAmd: true,
+            GitUrl: DarnerGitUrl,
+            Summary: "Base nova auditada (v2026.12.11.02) · Hardened Hive Queen (sem DLLs fechadas, remoção automática de .bat, offline-first)",
+            Details: "Núcleo reconstruído por TrustNo1 (v2026.12.11.02: hotkeys de controle, orçamento automático de VRAM para placas 6 GB+, preload inteligente, 1440p nativo, F1 com mouse, SDKs oficiais NVIDIA/AMD assinados). Protegido com camadas Hive Queen: DARNER_UPDATE_CHECK=0, remoção automática de scripts .bat inseguros antes da compilação, SHA-256 pinning e Shared Save Vault.",
+            IsolatedInstallDir: Paths.GetPortInstallDir(DarnerSlug),
+            IsolatedSourceDir: Paths.GetPortSourceDir(DarnerSlug),
+            IsQuarantined: false,
+            QuarantineReason: null);
+
     private static List<PortWatchEntry> BuildDefaultSnapshot()
     {
         static PortWatchEntry Make(
@@ -158,33 +191,31 @@ public static class PortWatchService
                 SupportsNvidia: nv,
                 SupportsAmd: amd,
                 GitUrl: gitUrl,
-                Summary: summary,
-                Details: details,
+                Summary: IsQuarantinedSlug(slug) ? "🔒 BLOQUEADO — SOB REVISÃO DE SEGURANÇA (sincronização e execução impedidas)" : summary,
+                Details: IsQuarantinedSlug(slug) ? (GetQuarantineReason(slug) ?? details) : details,
                 IsolatedInstallDir: Paths.GetPortInstallDir(slug),
-                IsolatedSourceDir: Paths.GetPortSourceDir(slug));
+                IsolatedSourceDir: Paths.GetPortSourceDir(slug),
+                IsQuarantined: IsQuarantinedSlug(slug),
+                QuarantineReason: GetQuarantineReason(slug));
 
         return
         [
+            MakeDarnerEntry(1),
             Make(
-                1, "LarpCity", "larp-original", 90.3, true, true,
+                2, "LarpCity", "larp-original", 90.3, true, true,
                 "https://github.com/larpcity/larp",
-                "Active #1 leader (RT Off 90.3% @ 28.9 FPS, RT On 87.0% @ 23.9 FPS)",
+                "Active leader (RT Off 90.3% @ 28.9 FPS, RT On 87.0% @ 23.9 FPS)",
                 "1,309 testers, 90% works, 0.63 crashes/hr, 10GB VRAM / 12GB RAM, 75% render (86% RT On). NVIDIA: 514 @ 28.5 FPS | AMD: 78 @ 30.3 FPS. Isolated from HiveQueen-Larp."),
             Make(
-                2, "MiniXS", "minixs", 89.6, true, true,
+                3, "MiniXS", "minixs", 89.6, true, true,
                 "https://github.com/Androtim/MiniXS",
                 "Active high-fidelity port (RT Off 89.6% @ 23.1 FPS, 93% render; RT On 88.1% @ 24.2 FPS)",
                 "99 testers, 83% works, 0.53 crashes/hr, 10.4GB VRAM / 11GB RAM. NVIDIA: 27 @ 23.8 FPS | AMD: 6 @ 24.9 FPS."),
             Make(
-                3, "larp-amd", "larp-amd", 88.6, true, true,
+                4, "larp-amd", "larp-amd", 88.6, true, true,
                 "https://github.com/iceboerg00/larp-amd",
                 "Active AMD-tuned LarpCity fork (RT Off 88.6% @ 28.0 FPS; RT On 86.3% @ 24.1 FPS)",
                 "626 testers, 88% works, 0.81 crashes/hr, 11GB VRAM / 12GB RAM, 75% render (85% RT On). NVIDIA: 96 @ 27.1 FPS | AMD: 174 @ 27.8 FPS."),
-            Make(
-                4, "vodka", "vodka", 86.1, true, false,
-                "https://github.com/skuza-oss/vodka",
-                "Active NVIDIA RT-On build (RT On 86.1% @ 22.4 FPS, 85% render)",
-                "24 testers, 88% works, 0.07 crashes/hr, 11.1GB VRAM / 11GB RAM. NVIDIA: 15 @ 22.5 FPS."),
             Make(
                 5, "victory-bogdy", "victory-bogdy", 85.2, true, true,
                 "https://github.com/ByBogdy/victory-bogdy",
@@ -204,7 +235,12 @@ public static class PortWatchService
                 8, "victory-rx580", "victory-rx580", 69.4, false, true,
                 "https://github.com/bymsec/victory-rx580",
                 "Active legacy AMD RX580 fork (RT Off 69.4% @ 27.2 FPS, 50% render)",
-                "31 testers, 65% works, 0.15 crashes/hr. AMD: 14 @ 24.3 FPS.")
+                "31 testers, 65% works, 0.15 crashes/hr. AMD: 14 @ 24.3 FPS."),
+            Make(
+                99, "vodka", "vodka", 86.1, true, false,
+                "https://github.com/skuza-oss/vodka",
+                "🔒 BLOQUEADO — SOB REVISÃO DE SEGURANÇA",
+                GetQuarantineReason("vodka")!)
         ];
     }
 
@@ -247,25 +283,43 @@ public static class PortWatchService
             candidates.Add((name, normalizedSlug, score, nv, amd, repo, summary, details));
         }
 
-        var ranked = new List<PortWatchEntry>();
-        var rank = 1;
+        var ranked = new List<PortWatchEntry> { MakeDarnerEntry(1) };
+        var quarantined = new List<PortWatchEntry>();
+        var rank = 2;
         foreach (var c in candidates.OrderByDescending(x => x.Score))
         {
-            ranked.Add(new PortWatchEntry(
-                Rank: rank,
+            if (string.Equals(c.Slug, DarnerSlug, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var isQ = IsQuarantinedSlug(c.Slug);
+            var qReason = GetQuarantineReason(c.Slug);
+            var entry = new PortWatchEntry(
+                Rank: isQ ? 99 : rank,
                 Name: c.Name,
                 Slug: c.Slug,
-                Tier: PortWatchEntry.TierFromRank(rank),
+                Tier: isQ ? PortWatchTier.Standard : PortWatchEntry.TierFromRank(rank),
                 ProgressPercent: Math.Round(c.Score, 1),
                 SupportsNvidia: c.Nv,
                 SupportsAmd: c.Amd,
                 GitUrl: c.Repo,
-                Summary: c.Summary,
-                Details: c.Details,
+                Summary: isQ ? "🔒 BLOQUEADO — SOB REVISÃO DE SEGURANÇA (sincronização e execução impedidas)" : c.Summary,
+                Details: isQ ? (qReason ?? c.Details) : c.Details,
                 IsolatedInstallDir: Paths.GetPortInstallDir(c.Slug),
-                IsolatedSourceDir: Paths.GetPortSourceDir(c.Slug)));
-            rank++;
+                IsolatedSourceDir: Paths.GetPortSourceDir(c.Slug),
+                IsQuarantined: isQ,
+                QuarantineReason: qReason);
+
+            if (isQ)
+            {
+                quarantined.Add(entry);
+            }
+            else
+            {
+                ranked.Add(entry);
+                rank++;
+            }
         }
+        ranked.AddRange(quarantined);
         return ranked;
     }
 

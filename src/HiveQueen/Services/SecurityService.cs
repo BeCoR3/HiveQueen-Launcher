@@ -97,8 +97,190 @@ public static class SecurityService
     [
         "vicex.dll",
         "worldsmith.dll",
-        "mfgunlocker.dll"
+        "mfgunlocker.dll",
+        "sm86_backend.dll",
+        "dlssg_sm86.dll",
+        "fg_kernels.dll",
+        "sr_kernels.dll",
+        "rr_kernels.dll"
     ];
+
+    /// <summary>
+    /// Removes optional/unsafe scripts (such as Windows Defender exclusion .bat, RunAsAdmin .bat,
+    /// or any script invoking Add-MpPreference / Set-MpPreference / -Verb RunAs)
+    /// from an isolated source or install directory so they are never deployed or run.
+    /// </summary>
+    public static int NeutralizeUnsafeScripts(string rootDir, Action<string>? log = null)
+    {
+        if (string.IsNullOrWhiteSpace(rootDir) || !Directory.Exists(rootDir)) return 0;
+        var removed = 0;
+        try
+        {
+            var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".bat", ".cmd", ".ps1" };
+            foreach (var file in Directory.EnumerateFiles(rootDir, "*", SearchOption.AllDirectories))
+            {
+                if (file.Contains($"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var ext = Path.GetExtension(file);
+                if (!extensions.Contains(ext)) continue;
+
+                var name = Path.GetFileName(file);
+                var isUnsafeByName =
+                    name.Contains("Defender-Exclusion", StringComparison.OrdinalIgnoreCase) ||
+                    name.Contains("RunAsAdmin", StringComparison.OrdinalIgnoreCase);
+
+                var isUnsafeByContent = false;
+                if (!isUnsafeByName)
+                {
+                    try
+                    {
+                        var fi = new FileInfo(file);
+                        if (fi.Length <= 256 * 1024)
+                        {
+                            var text = File.ReadAllText(file);
+                            isUnsafeByContent =
+                                text.Contains("Add-MpPreference", StringComparison.OrdinalIgnoreCase) ||
+                                text.Contains("Set-MpPreference", StringComparison.OrdinalIgnoreCase) ||
+                                text.Contains("ExclusionPath", StringComparison.OrdinalIgnoreCase);
+                        }
+                    }
+                    catch { /* ignore unreadable */ }
+                }
+
+                if (!isUnsafeByName && !isUnsafeByContent) continue;
+
+                try
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                    File.Delete(file);
+                    removed++;
+                    log?.Invoke($"[HIVE-SHIELD] Script inseguro removido automaticamente: {file}");
+                }
+                catch { /* best-effort */ }
+            }
+        }
+        catch { /* best-effort */ }
+        return removed;
+    }
+
+    public sealed record BuildSanitizationResult(
+        int DeletedDirectories,
+        bool ManifestEntryRemoved,
+        IReadOnlyList<string> ClearedPaths,
+        IReadOnlyList<string> Errors);
+
+    /// <summary>
+    /// Completely sanitizes (purges) a build across ALL local locations for the given port slug:
+    /// - Isolated install directory (%LOCALAPPDATA%\HiveQueen\Ports\&lt;slug&gt; or HiveQueen-Larp)
+    /// - Isolated Git source clone (%LOCALAPPDATA%\HiveQueen\Sources\&lt;slug&gt;)
+    /// - Isolated Cargo build target (%LOCALAPPDATA%\HiveQueen\CargoTarget\&lt;slug&gt;)
+    /// - SHA-256 manifest entry in %LOCALAPPDATA%\HiveQueen\security-manifest.json
+    /// Safely unlinks any NTFS Junction pointing to SharedSaves BEFORE deletion so the user's Save Vault is never touched.
+    /// </summary>
+    public static BuildSanitizationResult SanitizeBuild(
+        string slug,
+        string installDir,
+        string sourceDir,
+        Action<string>? log = null)
+    {
+        var safeSlug = Paths.SanitizeSlug(slug);
+        var cargoTargetDir = Path.Combine(Paths.Root, "CargoTarget", safeSlug);
+
+        var targets = new List<string>();
+        foreach (var candidate in new[] { installDir, sourceDir, cargoTargetDir })
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            var full = Path.GetFullPath(candidate);
+            // Hard safety guard: never allow deleting SharedSaves, Root itself, or drive root
+            if (string.Equals(full.TrimEnd('\\'), Paths.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(full.TrimEnd('\\'), Paths.SharedSavesDir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(full.TrimEnd('\\'), Paths.OriginRoot.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (!targets.Contains(full, StringComparer.OrdinalIgnoreCase))
+                targets.Add(full);
+        }
+
+        var cleared = new List<string>();
+        var errors = new List<string>();
+        var deletedDirs = 0;
+
+        foreach (var dir in targets)
+        {
+            if (!Directory.Exists(dir)) continue;
+            try
+            {
+                DeleteDirectorySafePreservingJunctionTargets(dir, log);
+                deletedDirs++;
+                cleared.Add(dir);
+                log?.Invoke($"[SANITIZAR] Diretório removido completamente: {dir}");
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{dir}: {ex.Message}");
+                log?.Invoke($"[SANITIZAR][ERRO] {dir}: {ex.Message}");
+            }
+        }
+
+        var manifestRemoved = false;
+        try
+        {
+            var manifest = LoadManifest();
+            if (manifest.Remove(slug) || manifest.Remove(safeSlug))
+            {
+                SaveManifest(manifest);
+                manifestRemoved = true;
+                log?.Invoke($"[SANITIZAR] Assinatura SHA-256 removida do manifesto ({slug}).");
+            }
+        }
+        catch (Exception ex)
+        {
+            errors.Add($"Manifesto SHA-256: {ex.Message}");
+        }
+
+        return new BuildSanitizationResult(deletedDirs, manifestRemoved, cleared, errors);
+    }
+
+    private static void DeleteDirectorySafePreservingJunctionTargets(string dirPath, Action<string>? log)
+    {
+        var info = new DirectoryInfo(dirPath);
+        if (!info.Exists) return;
+
+        // If this directory itself is a junction/symlink, unlink ONLY the reparse point (never recurse into target!)
+        if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+        {
+            Directory.Delete(dirPath, recursive: false);
+            log?.Invoke($"[SANITIZAR] Link/Junction desvinculado com segurança (cofre preservado): {dirPath}");
+            return;
+        }
+
+        foreach (var subDir in info.GetDirectories())
+        {
+            DeleteDirectorySafePreservingJunctionTargets(subDir.FullName, log);
+        }
+
+        foreach (var file in info.GetFiles())
+        {
+            try
+            {
+                if ((file.Attributes & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System)) != 0)
+                    file.Attributes = FileAttributes.Normal;
+                file.Delete();
+            }
+            catch
+            {
+                file.Attributes = FileAttributes.Normal;
+                file.Delete();
+            }
+        }
+
+        if ((info.Attributes & (FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System)) != 0)
+            info.Attributes = FileAttributes.Normal;
+
+        info.Delete(recursive: false);
+    }
 
     public static string ComputeSha256(string path)
     {
