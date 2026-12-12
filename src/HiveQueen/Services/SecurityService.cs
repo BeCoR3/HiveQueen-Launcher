@@ -98,6 +98,15 @@ public static class SecurityService
         "vicex.dll",
         "worldsmith.dll",
         "mfgunlocker.dll",
+        "optiscaler.dll",
+        "optiscaler.asi",
+        "winmm.dll",
+        "dxgi.dll",
+        "version.dll",
+        "dbghelp.dll",
+        "wininet.dll",
+        "winhttp.dll",
+        "sdl3.dll",
         "sm86_backend.dll",
         "dlssg_sm86.dll",
         "fg_kernels.dll",
@@ -914,6 +923,43 @@ public static class SecurityService
                     {
                         var hit = activeCodeLines.First(x => x.Trimmed.Contains("\"_nvngx.dll\"", StringComparison.Ordinal));
                         list.Add(new SourceFinding("MEDIUM", "DLL Hijacking (_nvngx.dll fallback na pasta atual)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                    }
+
+                    // Detect insecure LoadLibraryW on optional/diag/input DLLs (SDL3, Aftermath, PIX) without safe flags
+                    if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
+                        joinedActive.Contains("LoadLibraryW", StringComparison.Ordinal) &&
+                        !joinedActive.Contains("LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR", StringComparison.Ordinal) &&
+                        !joinedActive.Contains("LOAD_LIBRARY_SEARCH_SYSTEM32", StringComparison.Ordinal) &&
+                        (joinedActive.Contains("SDL3.dll", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("GFSDK_Aftermath", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("WinPixGpuCapturer", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var hit = activeCodeLines.First(x => x.Trimmed.Contains("LoadLibraryW", StringComparison.Ordinal));
+                        list.Add(new SourceFinding("MEDIUM", "DLL Hijacking (LoadLibraryW sem flags seguras em DLL auxiliar)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                    }
+
+                    // Detect runtime shell/PowerShell execution in production Rust code (outside #[cfg(test)])
+                    if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
+                        !relNorm.Contains("/tests/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var testIdx = joinedActive.IndexOf("#[cfg(test)]", StringComparison.Ordinal);
+                        var testAllIdx = joinedActive.IndexOf("#[cfg(all(test,", StringComparison.Ordinal);
+                        var cut = (testIdx >= 0 && testAllIdx >= 0) ? Math.Min(testIdx, testAllIdx) : Math.Max(testIdx, testAllIdx);
+                        var prodCode = cut >= 0 ? joinedActive[..cut] : joinedActive;
+                        if (Regex.IsMatch(prodCode, @"Command::new\(\s*""(?:powershell(?:\.exe)?|cmd(?:\.exe)?|mshta(?:\.exe)?|wscript(?:\.exe)?)""", RegexOptions.IgnoreCase))
+                        {
+                            var hit = activeCodeLines.FirstOrDefault(x => Regex.IsMatch(x.Trimmed, @"Command::new\(\s*""(?:powershell|cmd|mshta|wscript)", RegexOptions.IgnoreCase));
+                            if (hit.LineNo > 0)
+                                list.Add(new SourceFinding("HIGH", "Execução de Shell/PowerShell em Código Rust de Produção", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                        }
+                    }
+
+                    // Detect unpinned external git/url dependencies in Cargo.toml
+                    if (Path.GetFileName(file).Equals("Cargo.toml", StringComparison.OrdinalIgnoreCase) &&
+                        Regex.IsMatch(joinedActive, @"\bgit\s*=\s*""https?://", RegexOptions.IgnoreCase))
+                    {
+                        var hit = activeCodeLines.First(x => Regex.IsMatch(x.Trimmed, @"\bgit\s*=\s*""https?://", RegexOptions.IgnoreCase));
+                        list.Add(new SourceFinding("MEDIUM", "Dependência Git Externa no Cargo.toml", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
                     }
                 }
             }
