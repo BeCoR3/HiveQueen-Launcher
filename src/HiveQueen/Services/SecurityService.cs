@@ -173,6 +173,85 @@ public static class SecurityService
         return removed;
     }
 
+    private static readonly HashSet<string> LegacyHijackDllNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "winmm.dll",
+        "dxgi.dll",
+        "version.dll",
+        "dbghelp.dll",
+        "wininet.dll",
+        "winhttp.dll",
+        "sdl3.dll",
+        "optiscaler.dll",
+        "optiscaler.asi",
+        "gfsdk_aftermath_lib.x64.dll",
+        "nvapi64.dll",
+        "_nvngx.dll"
+    };
+
+    /// <summary>
+    /// Cleans legacy insecure artifacts left over from earlier installs (unsafe .bat/.ps1 scripts
+    /// and unsigned hijack/proxy DLLs dropped at the root of an isolated port directory).
+    /// Unsigned proxy DLLs are moved into %LOCALAPPDATA%\HiveQueen\Quarantine\ instead of running.
+    /// Never touches SharedSaves, data\ saves, shader caches, or Microsoft/NVIDIA/AMD-signed DLLs.
+    /// </summary>
+    public static int CleanLegacyHardeningArtifacts(string installDir, Action<string>? log = null)
+    {
+        if (string.IsNullOrWhiteSpace(installDir) || !Directory.Exists(installDir)) return 0;
+
+        var remediated = NeutralizeUnsafeScripts(installDir, log);
+        try
+        {
+            var quarantineDir = Path.Combine(HiveQueenDataDir, "Quarantine");
+            foreach (var file in Directory.EnumerateFiles(installDir, "*.*", SearchOption.TopDirectoryOnly))
+            {
+                var name = Path.GetFileName(file);
+                if (!LegacyHijackDllNames.Contains(name)) continue;
+
+                var (valid, _, subject) = CheckAuthenticode(file);
+                var trustedVendor = valid && (
+                    subject.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) ||
+                    subject.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) ||
+                    subject.Contains("Advanced Micro Devices", StringComparison.OrdinalIgnoreCase));
+                if (trustedVendor) continue;
+
+                try
+                {
+                    Directory.CreateDirectory(quarantineDir);
+                    var dest = Path.Combine(quarantineDir, $"{DateTime.UtcNow:yyyyMMddHHmmss}_{name}.quarantined");
+                    File.SetAttributes(file, FileAttributes.Normal);
+                    File.Move(file, dest, overwrite: true);
+                    remediated++;
+                    log?.Invoke($"[HIVE-SHIELD] DLL proxy/legada não assinada movida para quarentena: {name} -> {dest}");
+                }
+                catch { /* best-effort if locked */ }
+            }
+        }
+        catch { /* best-effort */ }
+
+        return remediated;
+    }
+
+    /// <summary>
+    /// Runs non-destructive legacy hardening remediation across HiveQueen-Larp and all isolated ports
+    /// (cleaning unsafe scripts and unsigned proxy DLLs from previous installs on the current Windows user).
+    /// </summary>
+    public static int RunStartupLegacyRemediation(Action<string>? log = null)
+    {
+        var total = 0;
+        total += CleanLegacyHardeningArtifacts(Paths.HiveQueenLarpDir, log);
+        if (Directory.Exists(Paths.PortsRootDir))
+        {
+            try
+            {
+                foreach (var dir in Directory.EnumerateDirectories(Paths.PortsRootDir))
+                    total += CleanLegacyHardeningArtifacts(dir, log);
+            }
+            catch { /* best-effort */ }
+        }
+        return total;
+    }
+
     public sealed record BuildSanitizationResult(
         int DeletedDirectories,
         bool ManifestEntryRemoved,

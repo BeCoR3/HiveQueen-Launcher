@@ -1,5 +1,12 @@
 ﻿# Changelog — Hive Queen Launcher
 
+## [v2.4.1] - 2026-12-12
+### Segurança & Remediação de Instalações Anteriores
+- **Limpeza Automática de Resíduos Legados (`CleanLegacyHardeningArtifacts`):** ao iniciar o launcher e ao atualizar/compilar o `HiveQueen-Larp` ou qualquer port isolado, remove automaticamente scripts `.bat`/`.ps1` inseguros e move quaisquer DLLs proxy/hijack não assinadas (`winmm.dll`, `dxgi.dll`, `version.dll`, `dbghelp.dll`, `wininet.dll`, `winhttp.dll`, `sdl3.dll`, `optiscaler.dll`, `nvapi64.dll`, `_nvngx.dll`) encontradas na raiz da build para `%LOCALAPPDATA%\HiveQueen\Quarantine\` (preservando 100% os saves e DLLs assinadas da Microsoft/NVIDIA/AMD).
+- **Novos Detectores no `SecurityService`:** detecção de proxy DLLs do OptiScaler/hijack, `LoadLibraryW` sem flags seguras em `SDL3`/`Aftermath`/`PIX`, `Command::new("powershell"|"cmd")` em código Rust de produção (fora de testes) e dependências `git =` externas em `Cargo.toml`.
+
+---
+
 ## [v2.4.0] - 2026-12-12
 ### Novidades Principais / What's New
 - **Community Hub Zero-Server (Notas 5★ & Presets de Hardware via GitHub):**

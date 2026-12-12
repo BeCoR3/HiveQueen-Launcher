@@ -35,8 +35,11 @@ public partial class MainWindow
                 return;
             }
 
-            // Strip unsafe .bat/.ps1 scripts before auditing/compiling
+            // Strip unsafe .bat/.ps1 scripts and remediate legacy unsigned hijack/proxy DLLs from previous installs
             SecurityService.NeutralizeUnsafeScripts(repoDir, CnfLog);
+            var cleanedLegacy = SecurityService.CleanLegacyHardeningArtifacts(CnfFolderPath, CnfLog);
+            if (cleanedLegacy > 0)
+                CnfLog($"[HIVE-SHIELD] Remediação de instalação anterior concluída ({cleanedLegacy} item(ns) limpo(s)/isolado(s)).");
 
             _cnfNote = $"Auditando segurança de {repoDir} antes de compilar...";
             UpdateCnfState();
