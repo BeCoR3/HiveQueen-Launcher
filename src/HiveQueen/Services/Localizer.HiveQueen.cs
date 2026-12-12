@@ -755,5 +755,73 @@ FPS overlay preference saved. Start the build once (or press F9 / F3 in-game) to
 FPS overlay preference turned off. ||| Preferência do contador de FPS desativada.
 In-game FPS overlay enabled (F9 / F3 in-game). ||| Contador de FPS no jogo ativado (F9 / F3 no jogo).
 In-game FPS overlay disabled. ||| Contador de FPS no jogo desativado.
+
+# ---- Exact Verifier #13 Bidirectional Coverage Additions (xaml.cs / CNF.cs / PortWatch.cs / AutoSave.cs)
+v{0} · OFFLINE HARDENED ||| v{0} · OFFLINE BLINDADO
+v{0} — ZERO AUTO-UPDATE (Offline Hardened Mode) ||| v{0} — ZERO AUTO-UPDATE (Modo Offline Blindado)
+initializes on 1st build ||| inicializa no 1º build
+OFFLINE HARDENED · ZERO AUTO-UPDATE · SHA-256 ACTIVE ||| OFFLINE BLINDADO · ZERO AUTO-UPDATE · SHA-256 ATIVO
+Save Vault: {0} file(s) in {1} ||| Cofre de Saves: {0} arquivo(s) em {1}
+{0} — Manual Policy (click 'Check for Updates' when online) ||| {0} — Política Manual (clique em 'Procurar Atualizações' quando estiver online)
+{0} · UP TO DATE ||| {0} · ATUALIZADO
+Could not query the latest Launcher release (check your connection). ||| Não foi possível consultar a última release do Launcher (verifique a conexão).
+Update Launcher ||| Atualizar Launcher
+Running from: {0} {1} ||| Executando de: {0} {1}
+(Official Base C:\GTA 6 ORIGIN) ||| (Base Oficial C:\GTA 6 ORIGIN)
+(Outside Official Base) ||| (Fora da Base Oficial)
+Desktop Shortcut: {0} ||| Atalho na Área de Trabalho: {0}
+Base installed/synced successfully in: ||| Base instalada/sincronizada com sucesso em:
+Desktop shortcut updated! ||| Atalho atualizado na Área de Trabalho!
+Base C:\GTA 6 ORIGIN ||| Base C:\GTA 6 ORIGIN
+Could not write to {0}: ||| Não foi possível gravar em {0}:
+Shortcut created on Desktop: ||| Atalho criado na Área de Trabalho:
+Shortcut Created ||| Atalho Criado
+Failed to create shortcut: ||| Falha ao criar atalho:
+Shortcut ||| Atalho
+Build Toolchain — Hive Queen ||| Ferramentas de Compilação — Hive Queen
+Select Game Executable ||| Selecionar Executável do Jogo
+Clear the shader cache in {0}? ||| Limpar o cache de shaders em {0}?
+Compiling / verifying... ||| Compilando / verificando...
+Expected output (.exe): {0} (not found — click 'Audit & Build') ||| Saída esperada (.exe): {0} (não encontrado — clique em 'Auditar & Compilar')
+Failed to sync Git source (check log below). ||| Falha ao sincronizar origem Git (verifique o log abaixo).
+Official DLSS + DLSS-G installed and verified. ||| DLSS + DLSS-G oficiais instalados e validados.
+Error installing DLSS: {0} ||| Erro ao instalar DLSS: {0}
+Official Streamline SDK x64 installed and verified. ||| Streamline SDK x64 oficial instalado e validado.
+Error installing Streamline: {0} ||| Erro ao instalar Streamline: {0}
+SHA-256 pinned: {0}... ||| SHA-256 registrado: {0}...
+Source folder not found: ||| Pasta fonte não encontrada:
+GTA folder (game_scarlett_master.exe) not found. ||| Pasta do GTA (game_scarlett_master.exe) não encontrada.
+Select the game folder in Settings or via the gear (⚙) on this tab. ||| Selecione a pasta do jogo em Settings ou na engrenagem (⚙) desta aba.
+The MFG Opt-In DLL was not found: ||| A DLL MFG Opt-In não foi encontrada:
+BLOCKED BY SECURITY QUARANTINE — Sync, compilation and execution prevented (Under Review). ||| BLOQUEADO POR QUARENTENA DE SEGURANÇA — Sincronização, compilação e execução impedidas (Sob Revisão).
+Syncing / compiling isolated port... ||| Sincronizando / compilando port isolado...
+Shared Save Vault: {0} ({1}) ||| Shared Save Vault: {0} ({1})
+Linked (Junction) ||| Vinculado (Junction)
+Auto-Sync Active ||| Auto-Sync Ativo
+Shared Save Vault: auto-sync active ({0}) ||| Shared Save Vault: sincronização automática ativa ({0})
+[QUARANTINE] Action '{0}' blocked for {1}. ||| [QUARENTENA] Ação '{0}' bloqueada para {1}.
+Hive Queen — Quarantine ({0}) ||| Hive Queen — Quarentena ({0})
+Are you sure you want to completely SANITIZE the '{0}' build? ||| Tem certeza que deseja SANITIZAR completamente a build '{0}'?
+This action will DELETE the entire file chain for this build at: ||| Esta ação vai EXCLUIR toda a cadeia de arquivos desta build nos seguintes locais:
+• Install/Cache/Binaries: {1} ||| • Instalação/Cache/Binários: {1}
+• Git Source: {2} ||| • Código-Fonte Git: {2}
+• Rust Compile Cache: {3} ||| • Cache de Compilação Rust: {3}
+• Install/Cache/Binaries: {0} ||| • Instalação/Cache/Binários: {0}
+• Git Source: {0} ||| • Código-Fonte Git: {0}
+• Rust Compile Cache: {0} ||| • Cache de Compilação Rust: {0}
+• SHA-256 security manifest entry and saved revision. ||| • Entrada SHA-256 no manifesto de segurança e revisão salva.
+YOUR SAVES in Shared Save Vault and the original GTA VI folder will NOT be touched. ||| SEUS SAVES no Shared Save Vault e a pasta original do GTA VI NÃO serão tocados.
+Sanitization finished for {0}! ||| Sanitização concluída para {0}!
+Removed directories: {1} ||| Diretórios removidos: {1}
+Removed directories: {0} ||| Diretórios removidos: {0}
+SHA-256 manifest cleaned: {2} ||| Manifesto SHA-256 limpo: {2}
+SHA-256 manifest cleaned: {0} ||| Manifesto SHA-256 limpo: {0}
+Yes ||| Sim
+No entry found ||| Não havia registro
+Sanitization finished with {0} warning(s): ||| Sanitização concluída com {0} aviso(s):
+Select a .zip save from the list first. ||| Selecione um save .zip da lista primeiro.
+Launch HiveQueen-Larp once to create the saves folder before importing a .zip. ||| Inicie o HiveQueen-Larp uma vez para criar a pasta de saves antes de importar um .zip.
+No saves.old backup found. ||| Nenhum backup saves.old encontrado.
+Restore the previous backup (saves.old)? ||| Restaurar o backup anterior (saves.old)?
 """;
 }

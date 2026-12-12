@@ -549,7 +549,7 @@ public partial class MainWindow : Window
             LocBox.Show(
                 this,
                 st.ToDisplayLine(),
-                "Ferramentas de Compilação — Hive Queen",
+                Localizer.T("Ferramentas de Compilação — Hive Queen"),
                 MessageBoxButton.OK,
                 st.AllReady ? MessageBoxImage.Information : MessageBoxImage.Warning);
         }

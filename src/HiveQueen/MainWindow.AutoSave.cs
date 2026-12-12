@@ -62,8 +62,8 @@ public partial class MainWindow
         }
         _autoSaveSaves = list.OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase).ToList();
         AutoSaveInfoText.Text = _autoSaveSaves.Count == 0
-            ? "Modo offline: nenhum .zip local na pasta saves\\. Use 'Importar .zip Local...'."
-            : $"{_autoSaveSaves.Count} save(s) locais disponíveis (100% offline).";
+            ? Localizer.T("Modo offline: nenhum .zip local na pasta saves\\. Use 'Importar .zip Local...'.")
+            : string.Format(Localizer.T("{0} save(s) locais disponíveis (100% offline)."), _autoSaveSaves.Count);
         RebuildAutoSaveList();
         return Task.CompletedTask;
     }
@@ -76,7 +76,7 @@ public partial class MainWindow
         AutoSaveListBox.ItemsSource = _autoSaveSaves.Select(save =>
         {
             var tag = installed.TryGetValue(AutoSaveLarp, out var c) && c == save.Name
-                ? "   Instalado: HiveQueen-Larp"
+                ? Localizer.T("   Instalado: HiveQueen-Larp")
                 : "";
             return new AutoSaveItem(save.Name, save.LocalZipPath, tag);
         }).ToList();
@@ -99,7 +99,7 @@ public partial class MainWindow
             File.Copy(dlg.FileName, destZip, overwrite: true);
 
         await RefreshAutoSaveListAsync();
-        AutoSaveInfoText.Text = $"Importado localmente: {Path.GetFileName(destZip)}";
+        AutoSaveInfoText.Text = string.Format(Localizer.T("Importado localmente: {0}"), Path.GetFileName(destZip));
     }
 
     private async void AutoSaveInstall_Click(object sender, RoutedEventArgs e)
@@ -107,30 +107,30 @@ public partial class MainWindow
         if (_autoSaveBusy) return;
         if (AutoSaveListBox.SelectedItem is not AutoSaveItem save)
         {
-            LocBox.Show("Selecione um save .zip da lista primeiro.", "Saves", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show(Localizer.T("Selecione um save .zip da lista primeiro."), Localizer.T("Saves"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         var savesDir = AutoSaveTargetFolder();
         if (savesDir == null)
         {
-            LocBox.Show("Inicie o HiveQueen-Larp uma vez para criar a pasta de saves antes de importar um .zip.", "Saves", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show(Localizer.T("Inicie o HiveQueen-Larp uma vez para criar a pasta de saves antes de importar um .zip."), Localizer.T("Saves"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         _autoSaveBusy = true;
         UpdateAutoSaveButtons();
-        AutoSaveInfoText.Text = $"Instalando {save.Name}...";
+        AutoSaveInfoText.Text = string.Format(Localizer.T("Instalando {0}..."), save.Name);
         try
         {
             await Task.Run(() => InstallZipIntoSaves(save.LocalZipPath, savesDir));
             _config.AutoSaveInstalled[AutoSaveLarp] = save.Name;
             _configService.Save(_config);
-            AutoSaveInfoText.Text = $"{save.Name} instalado em HiveQueen-Larp (backup em saves.old).";
+            AutoSaveInfoText.Text = string.Format(Localizer.T("{0} instalado em HiveQueen-Larp (backup em saves.old)."), save.Name);
             RefreshSharedSaveView();
         }
         catch (Exception ex)
         {
-            AutoSaveInfoText.Text = "Erro ao instalar save: " + ex.Message;
+            AutoSaveInfoText.Text = string.Format(Localizer.T("Erro ao instalar save: {0}"), ex.Message);
         }
         finally
         {
@@ -173,10 +173,10 @@ public partial class MainWindow
         var savesDir = AutoSaveTargetFolder();
         if (savesDir == null || !Directory.Exists(AutoSaveBackupPath(savesDir)))
         {
-            LocBox.Show("Nenhum backup saves.old encontrado.", "Re-Save", MessageBoxButton.OK, MessageBoxImage.Information);
+            LocBox.Show(Localizer.T("Nenhum backup saves.old encontrado."), Localizer.T("Re-Save"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (LocBox.Show("Restaurar o backup anterior (saves.old)?", "Re-Save", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (LocBox.Show(Localizer.T("Restaurar o backup anterior (saves.old)?"), Localizer.T("Re-Save"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
 
         _autoSaveBusy = true;
@@ -191,12 +191,12 @@ public partial class MainWindow
             });
             _config.AutoSaveInstalled.Remove(AutoSaveLarp);
             _configService.Save(_config);
-            AutoSaveInfoText.Text = "Backup saves.old restaurado.";
+            AutoSaveInfoText.Text = Localizer.T("Backup saves.old restaurado.");
             RefreshSharedSaveView();
         }
         catch (Exception ex)
         {
-            AutoSaveInfoText.Text = "Falha ao restaurar: " + ex.Message;
+            AutoSaveInfoText.Text = string.Format(Localizer.T("Falha ao restaurar: {0}"), ex.Message);
         }
         finally
         {

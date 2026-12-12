@@ -558,7 +558,7 @@ public partial class MainWindow
             if (!File.Exists(_config.CnfMfgDllPath))
             {
                 CnfLog($"[BLOQUEADO][OPT-IN MFG] DLL configurada não encontrada: {_config.CnfMfgDllPath}");
-                LocBox.Show(this, $"A DLL MFG Opt-In não foi encontrada:\n{_config.CnfMfgDllPath}", "Hive Queen — MFG Opt-In", MessageBoxButton.OK, MessageBoxImage.Error);
+                LocBox.Show(this, string.Format(Localizer.T("A DLL MFG Opt-In não foi encontrada:\n{0}"), _config.CnfMfgDllPath), Localizer.T("Hive Queen — MFG Opt-In"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
             var liveMfgSha = SecurityService.ComputeSha256(_config.CnfMfgDllPath);

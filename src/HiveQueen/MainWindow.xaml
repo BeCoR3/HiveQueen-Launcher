@@ -1667,39 +1667,35 @@
                         <!-- Hero & My Rig Matcher Bar -->
                         <Border Background="#DF101624" BorderBrush="#4438BDF8" BorderThickness="1.4" CornerRadius="16" Padding="20,16" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
                             <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                        <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
-                                            <TextBlock Text="Comunidade, Avaliações &amp; Presets de Hardware"
-                                                       FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
-                                                       FontSize="22" FontWeight="Bold" Foreground="{StaticResource MetallicGoldTextBrush}" Margin="0,0,10,0"/>
-                                            <Border Background="#1A38BDF8" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
-                                                <TextBlock Text="100% OFFLINE-FIRST · $0 GITHUB" FontSize="9.5" FontWeight="Bold" Foreground="#7DD3FC"/>
-                                            </Border>
-                                        </WrapPanel>
-                                        <TextBlock Text="Presets reais de FPS + INI validados pela comunidade (GitHub JSON sem custo e sem telemetria automática). O detector de hardware só lê CPU/GPU/RAM se você clicar."
-                                                   FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap"/>
-                                        <TextBlock x:Name="CommunitySyncStatusText" Text="" FontFamily="Consolas" FontSize="11" Foreground="#7DD3FC" Margin="0,5,0,0"/>
-                                    </StackPanel>
-                                    <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                        <Button x:Name="CommunitySubmitOpenButton" Style="{StaticResource HoneyPlayButton}"
-                                                Content="+ Avaliar Build / Enviar Meu Preset" Padding="15,9" Margin="0,0,8,6"
-                                                Click="CommunityOpenSubmit_Click"/>
-                                        <Button x:Name="CommunityDetectRigButton" Style="{StaticResource HoneyPrimaryButton}"
-                                                Content="Detectar Meu Hardware (Opcional)" Padding="13,9" Margin="0,0,8,6"
-                                                Click="CommunityDetectHardware_Click"/>
-                                        <Button x:Name="CommunityImportPresetButton" Style="{StaticResource SecondaryButton}"
-                                                Content="Importar .hqpreset" Padding="12,9" Margin="0,0,8,6"
-                                                Click="CommunityImportPreset_Click"/>
-                                        <Button x:Name="CommunitySyncGitHubButton" Style="{StaticResource SecondaryButton}"
-                                                Content="Sincronizar GitHub (F5)" Padding="12,9" Margin="0,0,0,6"
-                                                Click="CommunitySyncGitHub_Click"/>
+                                <StackPanel Margin="0,0,0,12">
+                                    <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
+                                        <TextBlock Text="Comunidade, Avaliações &amp; Presets de Hardware"
+                                                   FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                   FontSize="22" FontWeight="Bold" Foreground="{StaticResource MetallicGoldTextBrush}"
+                                                   TextWrapping="Wrap" Margin="0,0,10,2"/>
+                                        <Border Background="#1A38BDF8" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center" Margin="0,0,0,2">
+                                            <TextBlock Text="100% OFFLINE-FIRST · $0 GITHUB" FontSize="9.5" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                        </Border>
                                     </WrapPanel>
-                                </Grid>
+                                    <TextBlock Text="Presets reais de FPS + INI validados pela comunidade (GitHub JSON sem custo e sem telemetria automática). O detector de hardware só lê CPU/GPU/RAM se você clicar."
+                                               FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="CommunitySyncStatusText" Text="" FontFamily="Consolas" FontSize="11" Foreground="#7DD3FC"
+                                               TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                </StackPanel>
+                                <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                                    <Button x:Name="CommunitySubmitOpenButton" Style="{StaticResource HoneyPlayButton}"
+                                            Content="+ Avaliar Build / Enviar Meu Preset" Padding="15,9" Margin="0,0,8,4"
+                                            Click="CommunityOpenSubmit_Click"/>
+                                    <Button x:Name="CommunityDetectRigButton" Style="{StaticResource HoneyPrimaryButton}"
+                                            Content="Detectar Meu Hardware (Opcional)" Padding="13,9" Margin="0,0,8,4"
+                                            Click="CommunityDetectHardware_Click"/>
+                                    <Button x:Name="CommunityImportPresetButton" Style="{StaticResource SecondaryButton}"
+                                            Content="Importar .hqpreset" Padding="12,9" Margin="0,0,8,4"
+                                            Click="CommunityImportPreset_Click"/>
+                                    <Button x:Name="CommunitySyncGitHubButton" Style="{StaticResource SecondaryButton}"
+                                            Content="Sincronizar GitHub (F5)" Padding="12,9" Margin="0,0,0,4"
+                                            Click="CommunitySyncGitHub_Click"/>
+                                </WrapPanel>
 
                                 <!-- Detected Rig Editable Banner (Shown only after opt-in detection) -->
                                 <Border x:Name="CommunityRigBanner" Visibility="Collapsed"
@@ -1738,7 +1734,7 @@
                                             </StackPanel>
                                             <StackPanel Margin="0,0,10,4" Width="110">
                                                 <TextBlock Text="Vendor" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
-                                                <ComboBox x:Name="CommunityRigVendorBox" Style="{StaticResource ModernComboBox}" FontSize="11.5" SelectionChanged="CommunityRigVendor_Changed">
+                                                <ComboBox x:Name="CommunityRigVendorBox" Style="{StaticResource ModernComboBox}" FontSize="11.5" SelectedIndex="0" SelectionChanged="CommunityRigVendor_Changed">
                                                     <ComboBoxItem Tag="NVIDIA" Content="NVIDIA"/>
                                                     <ComboBoxItem Tag="AMD" Content="AMD"/>
                                                     <ComboBoxItem Tag="Intel" Content="Intel"/>
@@ -1779,18 +1775,18 @@
                                                FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center"/>
                                 </Grid>
                                 <WrapPanel>
-                                    <ComboBox x:Name="CommunityPortFilterBox" Style="{StaticResource ModernComboBox}" Width="185" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                    <ComboBox x:Name="CommunityPortFilterBox" Style="{StaticResource ModernComboBox}" Width="185" Margin="0,0,8,4" SelectedIndex="0" SelectionChanged="CommunityFilter_Changed">
                                         <ComboBoxItem Tag="all" Content="Todas as Builds"/>
                                         <ComboBoxItem Tag="hivequeen-larp" Content="HiveQueen-Larp"/>
                                         <ComboBoxItem Tag="darner" Content="Darner (TrustNo1)"/>
                                         <ComboBoxItem Tag="larp-original" Content="LarpCity (larp)"/>
                                     </ComboBox>
-                                    <ComboBox x:Name="CommunityConsoleFilterBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                    <ComboBox x:Name="CommunityConsoleFilterBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,8,4" SelectedIndex="0" SelectionChanged="CommunityFilter_Changed">
                                         <ComboBoxItem Tag="all" Content="Todos os Consoles"/>
                                         <ComboBoxItem Tag="series-x" Content="Xbox Series X"/>
                                         <ComboBoxItem Tag="series-s" Content="Xbox Series S"/>
                                     </ComboBox>
-                                    <ComboBox x:Name="CommunityResFilterBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                    <ComboBox x:Name="CommunityResFilterBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,8,4" SelectedIndex="0" SelectionChanged="CommunityFilter_Changed">
                                         <ComboBoxItem Tag="all" Content="Todas Resoluções"/>
                                         <ComboBoxItem Tag="3840x2160" Content="3840x2160 (4K)"/>
                                         <ComboBoxItem Tag="2560x1440" Content="2560x1440 (1440p)"/>
@@ -1798,13 +1794,13 @@
                                         <ComboBoxItem Tag="1664x936" Content="1664x936 (936p)"/>
                                         <ComboBoxItem Tag="1280x720" Content="1280x720 (720p)"/>
                                     </ComboBox>
-                                    <ComboBox x:Name="CommunityGpuFilterBox" Style="{StaticResource ModernComboBox}" Width="140" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                    <ComboBox x:Name="CommunityGpuFilterBox" Style="{StaticResource ModernComboBox}" Width="140" Margin="0,0,8,4" SelectedIndex="0" SelectionChanged="CommunityFilter_Changed">
                                         <ComboBoxItem Tag="all" Content="Todas as GPUs"/>
                                         <ComboBoxItem Tag="NVIDIA" Content="NVIDIA"/>
                                         <ComboBoxItem Tag="AMD" Content="AMD"/>
                                         <ComboBoxItem Tag="Intel" Content="Intel"/>
                                     </ComboBox>
-                                    <ComboBox x:Name="CommunitySortBox" Style="{StaticResource ModernComboBox}" Width="210" Margin="0,0,0,4" SelectionChanged="CommunityFilter_Changed">
+                                    <ComboBox x:Name="CommunitySortBox" Style="{StaticResource ModernComboBox}" Width="210" Margin="0,0,0,4" SelectedIndex="0" SelectionChanged="CommunityFilter_Changed">
                                         <ComboBoxItem Tag="stars" Content="Ordenar: Melhor Avaliados (★)"/>
                                         <ComboBoxItem Tag="used" Content="Ordenar: Mais Usados"/>
                                         <ComboBoxItem Tag="fps" Content="Ordenar: Maior FPS"/>
@@ -2778,7 +2774,7 @@
                                 <TextBlock Text="Identidade padrão ao enviar avaliações e presets (opcional):" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,6"/>
                                 <WrapPanel VerticalAlignment="Center">
                                     <ComboBox x:Name="SettingsCreatorModeBox" Style="{StaticResource ModernComboBox}" Width="170" Margin="0,0,10,4"
-                                              SelectionChanged="SettingsCreatorIdentity_Changed">
+                                              SelectedIndex="0" SelectionChanged="SettingsCreatorIdentity_Changed">
                                         <ComboBoxItem Tag="anonymous" Content="Anônimo"/>
                                         <ComboBoxItem Tag="x" Content="@X (Twitter)"/>
                                         <ComboBoxItem Tag="github" Content="GitHub"/>
@@ -3056,7 +3052,7 @@
                                         <TextBlock Text="IDENTIDADE DO CRIADOR" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
                                         <WrapPanel VerticalAlignment="Center">
                                             <ComboBox x:Name="SubmitCreatorModeBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,10,0"
-                                                      SelectionChanged="SubmitCreatorMode_Changed">
+                                                      SelectedIndex="0" SelectionChanged="SubmitCreatorMode_Changed">
                                                 <ComboBoxItem Tag="anonymous" Content="Anônimo"/>
                                                 <ComboBoxItem Tag="x" Content="@X (Twitter)"/>
                                                 <ComboBoxItem Tag="github" Content="GitHub"/>

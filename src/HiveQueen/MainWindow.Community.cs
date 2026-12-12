@@ -83,6 +83,10 @@ public partial class MainWindow
 
         CommunityHubService.LoadCachedOrSeed();
         PopulateCommunityPortSelectors();
+        if (CommunityConsoleFilterBox is { SelectedIndex: < 0, Items.Count: > 0 }) CommunityConsoleFilterBox.SelectedIndex = 0;
+        if (CommunityResFilterBox is { SelectedIndex: < 0, Items.Count: > 0 }) CommunityResFilterBox.SelectedIndex = 0;
+        if (CommunityGpuFilterBox is { SelectedIndex: < 0, Items.Count: > 0 }) CommunityGpuFilterBox.SelectedIndex = 0;
+        if (CommunitySortBox is { SelectedIndex: < 0, Items.Count: > 0 }) CommunitySortBox.SelectedIndex = 0;
         LoadSettingsInterfaceAndIdentityUi();
         RefreshSidebarIdentity();
         RefreshCommunityUi();
