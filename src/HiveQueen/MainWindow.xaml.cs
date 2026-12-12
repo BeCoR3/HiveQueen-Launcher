@@ -3,6 +3,8 @@ using System.Collections.Concurrent;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using HiveQueen.Controls;
@@ -38,41 +40,47 @@ public partial class MainWindow : Window
 
         Width = Math.Min(1540, SystemParameters.WorkArea.Width);
         Height = Math.Min(880, SystemParameters.WorkArea.Height);
-        BuildCnfSettings();
-
-        var version = LauncherUpdateService.CurrentVersionString;
-        Title = "HIVE QUEEN LAUNCHER";
-        TitleBarText.Text = Title;
-        SidebarVersionText.Text = $"v{version} · OFFLINE BLINDADO";
-        LauncherUpdateStatusText.Text = $"v{version} — ZERO AUTO-UPDATE (Modo Offline Blindado)";
 
         _config = _configService.Load();
         _config.AutoUpdate = false;
         _config.Language = Localizer.NormalizeLanguage(_config.Language);
-
-        GameFolderBox.Text = _config.GameFolder;
-        GameExeBox.Text = _config.GameExe;
-        AutoUpdateToggle.IsChecked = false;
-        AutoUpdateToggle.IsEnabled = false;
-        AutoUpdateToggle.Content = "Auto Update: OFF (LOCKED)";
 
         // Strict EN + PT-BR language selector
         _languageInit = true;
         LanguageBox.SelectedIndex = _config.Language == Localizer.Portuguese ? 1 : 0;
         _languageInit = false;
         Localizer.SetLanguage(_config.Language);
+
+        BuildCnfSettings();
+
+        Title = "HIVE QUEEN LAUNCHER";
+        TitleBarText.Text = Title;
+        RefreshHeaderAndIdentityTexts();
+
+        GameFolderBox.Text = _config.GameFolder;
+        GameExeBox.Text = _config.GameExe;
+        AutoUpdateToggle.IsChecked = false;
+        AutoUpdateToggle.IsEnabled = false;
+        AutoUpdateToggle.Content = Localizer.T("Auto Update: OFF (LOCKED)");
+
         Localizer.Apply(this);
 
         InitPortWatchUi();
+        InitCommunityUi();
         UpdateMissingPathsBanner();
         EnsureLogTimer();
         UpdateHomeSecurityStatus();
 
         Loaded += (_, _) =>
         {
-            UpdateHomeSecurityStatus();
-            RefreshOriginBaseUiStatus();
             Localizer.ApplyAll();
+            RebuildCnfSettingsLocalized();
+            UpdateHomeSecurityStatus();
+            UpdateHomeDarnerStatus();
+            RefreshOriginBaseUiStatus();
+            RefreshCommunityUi();
+            RefreshAllRatingBadges();
+            RefreshHeaderAndIdentityTexts();
             InitLivingBee();
             OriginSetupService.PromptFirstRunSetupIfNeeded(this, _config, _configService);
             _ = RunStartupMetadataReleaseCheckAsync();
@@ -126,6 +134,7 @@ public partial class MainWindow : Window
     private void HideAllViews()
     {
         if (HomeView != null) HomeView.Visibility = Visibility.Collapsed;
+        if (CommunityView != null) CommunityView.Visibility = Visibility.Collapsed;
         if (CnfView != null) CnfView.Visibility = Visibility.Collapsed;
         if (PortWatchDetailView != null) PortWatchDetailView.Visibility = Visibility.Collapsed;
         if (SaveView != null) SaveView.Visibility = Visibility.Collapsed;
@@ -136,7 +145,7 @@ public partial class MainWindow : Window
 
     private async void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (HomeView == null || CnfView == null || SaveView == null || ModsView == null || InspectorView == null || SettingsView == null)
+        if (HomeView == null || CommunityView == null || CnfView == null || SaveView == null || ModsView == null || InspectorView == null || SettingsView == null)
             return;
 
         foreach (var item in _portWatchNavItems)
@@ -144,42 +153,151 @@ public partial class MainWindow : Window
 
         HideAllViews();
 
+        UIElement? activeView = null;
         if (HomeNavButton.IsChecked == true)
         {
             HomeView.Visibility = Visibility.Visible;
+            activeView = HomeView;
             UpdateHomeSecurityStatus();
+            UpdateHomeDarnerStatus();
+            RefreshAllRatingBadges();
+        }
+        else if (CommunityNavButton?.IsChecked == true)
+        {
+            CommunityView.Visibility = Visibility.Visible;
+            activeView = CommunityView;
+            RefreshCommunityUi();
         }
         else if (CnfNavButton.IsChecked == true)
         {
             CnfView.Visibility = Visibility.Visible;
+            activeView = CnfView;
             UpdateCnfState();
             LoadCnfSettings();
         }
         else if (SaveNavButton.IsChecked == true)
         {
             SaveView.Visibility = Visibility.Visible;
+            activeView = SaveView;
             RefreshSharedSaveView();
             await RefreshAutoSaveListAsync();
         }
         else if (ModsNavButton.IsChecked == true)
         {
             ModsView.Visibility = Visibility.Visible;
+            activeView = ModsView;
             RefreshModsPage();
         }
         else if (InspectorNavButton.IsChecked == true)
         {
             InspectorView.Visibility = Visibility.Visible;
+            activeView = InspectorView;
             InitInspectorIfNeeded();
         }
         else if (SettingsNavButton.IsChecked == true)
         {
             SettingsView.Visibility = Visibility.Visible;
+            activeView = SettingsView;
+            LoadSettingsInterfaceAndIdentityUi();
             RefreshOriginBaseUiStatus();
             _ = RefreshToolchainStatusAsync();
             await RefreshStorageAsync();
         }
 
+        AnimateViewTransition(activeView);
         if (Localizer.Translating) Localizer.ApplyAll();
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && CommunitySubmitModal?.Visibility == Visibility.Visible)
+        {
+            CommunitySubmitModal.Visibility = Visibility.Collapsed;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.F1)
+        {
+            OpenKeybindsModal();
+            e.Handled = true;
+            return;
+        }
+
+        var isTyping = e.OriginalSource is TextBoxBase;
+        if (e.Key == Key.F5 && !isTyping)
+        {
+            _ = SyncCommunityAndPortWatchAsync(includePortWatch: true, showFeedback: true);
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            switch (e.Key)
+            {
+                case Key.F:
+                    if (CommunityNavButton != null) CommunityNavButton.IsChecked = true;
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        CommunitySearchBox?.Focus();
+                        CommunitySearchBox?.SelectAll();
+                    });
+                    e.Handled = true;
+                    break;
+                case Key.D1:
+                case Key.NumPad1:
+                    if (HomeNavButton != null) HomeNavButton.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D2:
+                case Key.NumPad2:
+                    if (CommunityNavButton != null) CommunityNavButton.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D3:
+                case Key.NumPad3:
+                    if (CnfNavButton != null) CnfNavButton.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D4:
+                case Key.NumPad4:
+                    if (SaveNavButton != null) SaveNavButton.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D5:
+                case Key.NumPad5:
+                    if (ModsNavButton != null) ModsNavButton.IsChecked = true;
+                    e.Handled = true;
+                    break;
+                case Key.D6:
+                case Key.NumPad6:
+                    if (InspectorNavButton != null) InspectorNavButton.IsChecked = true;
+                    e.Handled = true;
+                    break;
+            }
+        }
+    }
+
+    private void RefreshHeaderAndIdentityTexts()
+    {
+        var version = LauncherUpdateService.CurrentVersionString;
+        if (AutoUpdateToggle != null)
+            AutoUpdateToggle.Content = Localizer.T("Auto Update: OFF (LOCKED)");
+
+        if (ManualReleaseCheckService.LatestLauncherRelease is { } meta)
+        {
+            ApplyLauncherReleaseMetadataToUi(meta);
+        }
+        else
+        {
+            if (SidebarVersionText != null)
+                SidebarVersionText.Text = string.Format(Localizer.T("v{0} · OFFLINE HARDENED"), version);
+            if (LauncherUpdateStatusText != null)
+                LauncherUpdateStatusText.Text = string.Format(Localizer.T("v{0} — ZERO AUTO-UPDATE (Offline Hardened Mode)"), version);
+        }
+
+        RefreshSidebarIdentity();
     }
 
     private void UpdateHomeSecurityStatus()
@@ -190,18 +308,18 @@ public partial class MainWindow : Window
             ? c.Sha256[..12] + "..."
             : manifest.TryGetValue("cnf-larp", out var oldC)
                 ? oldC.Sha256[..12] + "..."
-                : "inicializa no 1º build";
+                : Localizer.T("initializes on 1st build");
         var vault = SharedSaveService.GetVaultStats();
 
         HomeSecurityStatusText.Text =
-            $"OFFLINE BLINDADO · ZERO AUTO-UPDATE · SHA-256 ATIVO\n" +
-            $"Cofre de Saves: {vault.FileCount} arquivo(s) em {vault.VaultPath}";
+            Localizer.T("OFFLINE HARDENED · ZERO AUTO-UPDATE · SHA-256 ACTIVE") + "\n" +
+            string.Format(Localizer.T("Save Vault: {0} file(s) in {1}"), vault.FileCount, vault.VaultPath);
 
         if (HomeCnfStatusText != null)
         {
             HomeCnfStatusText.Text = CnfInstalled
-                ? $"Pronto: {CnfExePath}\nSHA-256: {larpStatus}"
-                : $"larp.exe não compilado ainda em {CnfFolderPath}. Clique em 'Ajustes & Compilar'.";
+                ? string.Format(Localizer.T("Ready: {0}\nSHA-256: {1}"), CnfExePath, larpStatus)
+                : string.Format(Localizer.T("larp.exe not compiled yet in {0}. Click 'Settings & Build'."), CnfFolderPath);
         }
     }
 
@@ -253,11 +371,23 @@ public partial class MainWindow : Window
         _config.Language = Localizer.NormalizeLanguage(language);
         _configService.Save(_config);
         Localizer.SetLanguage(_config.Language);
+        Localizer.ApplyAll();
+        RebuildCnfSettingsLocalized();
         PopulatePortWatchItems(PortWatchService.GetPorts());
-        if (_selectedPortWatch != null && PortWatchDetailView.Visibility == Visibility.Visible)
+        if (_selectedPortWatch != null)
             BindPortWatchDetail(_selectedPortWatch);
+        UpdateHomeSecurityStatus();
+        UpdateHomeDarnerStatus();
+        UpdateCnfState();
+        RefreshOriginBaseUiStatus();
+        PopulateCommunityPortSelectors();
+        RefreshCommunityUi();
+        RefreshAllRatingBadges();
+        RefreshHeaderAndIdentityTexts();
         if (SaveView.Visibility == Visibility.Visible)
             RefreshSharedSaveView();
+        if (ModsView.Visibility == Visibility.Visible)
+            RefreshModsPage();
     }
 
     private async Task RunStartupMetadataReleaseCheckAsync()
@@ -273,7 +403,7 @@ public partial class MainWindow : Window
         {
             if (LauncherUpdateStatusText != null)
             {
-                LauncherUpdateStatusText.Text = $"{cur} — Política Manual (clique em 'Procurar Atualizações' quando estiver online)";
+                LauncherUpdateStatusText.Text = string.Format(Localizer.T("{0} — Manual Policy (click 'Check for Updates' when online)"), cur);
                 LauncherUpdateStatusText.Foreground = StatusOkBrush;
             }
             return;
@@ -284,28 +414,28 @@ public partial class MainWindow : Window
             if (SettingsUpdateDot != null) SettingsUpdateDot.Visibility = Visibility.Visible;
             if (SidebarVersionText != null)
             {
-                SidebarVersionText.Text = $"{cur} -> {meta.Tag} DISPONÍVEL";
+                SidebarVersionText.Text = string.Format(Localizer.T("{0} -> {1} AVAILABLE"), cur, meta.Tag);
                 SidebarVersionText.Foreground = StatusWarnBrush;
             }
             if (LauncherUpdateStatusText != null)
             {
-                LauncherUpdateStatusText.Text = $"Nova versão encontrada: {meta.Tag} (instalada: {cur}) — Nada foi baixado. Clique para ver notas ou atualizar manualmente.";
+                LauncherUpdateStatusText.Text = string.Format(Localizer.T("New version found: {0} (installed: {1}) — Nothing downloaded. Click to view notes or update manually."), meta.Tag, cur);
                 LauncherUpdateStatusText.Foreground = StatusWarnBrush;
             }
             if (SettingsApplyUpdateButton != null)
-                SettingsApplyUpdateButton.Content = $"Atualizar para {meta.Tag} Agora (SHA-256)";
+                SettingsApplyUpdateButton.Content = string.Format(Localizer.T("Update to {0} Now (SHA-256)"), meta.Tag);
         }
         else
         {
             if (SettingsUpdateDot != null) SettingsUpdateDot.Visibility = Visibility.Collapsed;
             if (SidebarVersionText != null)
             {
-                SidebarVersionText.Text = $"{cur} · ATUALIZADO";
+                SidebarVersionText.Text = string.Format(Localizer.T("{0} · UP TO DATE"), cur);
                 SidebarVersionText.Foreground = SecondaryInkBrush;
             }
             if (LauncherUpdateStatusText != null)
             {
-                LauncherUpdateStatusText.Text = $"Você está na última versão oficial ({meta.Tag}) · Auto-Update DESATIVADO.";
+                LauncherUpdateStatusText.Text = string.Format(Localizer.T("You are on the latest official version ({0}) · Auto-Update DISABLED."), meta.Tag);
                 LauncherUpdateStatusText.Foreground = StatusOkBrush;
             }
         }
@@ -318,7 +448,7 @@ public partial class MainWindow : Window
                    ?? await ManualReleaseCheckService.FetchLatestMetadataAsync(ManualReleaseCheckService.LauncherRepo, cur);
         if (meta == null)
         {
-            LocBox.Show(this, "Não foi possível consultar a última release do Launcher (verifique a conexão).", "Atualizar Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LocBox.Show(this, "Could not query the latest Launcher release (check your connection).", "Update Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -340,8 +470,11 @@ public partial class MainWindow : Window
         var inOrigin = OriginSetupService.IsRunningFromCanonicalDir();
         var hasShortcut = File.Exists(OriginSetupService.DesktopShortcutPath);
         SettingsOriginBaseStatusText.Text =
-            $"Executando de: {LauncherUpdateService.InstallDir} {(inOrigin ? "(Base Oficial C:\\GTA 6 ORIGIN)" : "(Fora da Base Oficial)")}\n" +
-            $"Atalho na Área de Trabalho: {(hasShortcut ? "Presente (Hive Queen Launcher.lnk)" : "Ainda não criado")}";
+            string.Format(Localizer.T("Running from: {0} {1}"),
+                LauncherUpdateService.InstallDir,
+                inOrigin ? Localizer.T("(Official Base C:\\GTA 6 ORIGIN)") : Localizer.T("(Outside Official Base)")) + "\n" +
+            string.Format(Localizer.T("Desktop Shortcut: {0}"),
+                hasShortcut ? Localizer.T("Present (Hive Queen Launcher.lnk)") : Localizer.T("Not created yet"));
     }
 
     private void SettingsInstallOrigin_Click(object sender, RoutedEventArgs e)
@@ -351,7 +484,7 @@ public partial class MainWindow : Window
             RefreshOriginBaseUiStatus();
             LocBox.Show(
                 this,
-                $"Base instalada/sincronizada com sucesso em:\n{OriginSetupService.CanonicalLauncherDir}\n\nAtalho atualizado na Área de Trabalho!",
+                string.Format(Localizer.T("Base installed/synced successfully in:\n{0}\n\nDesktop shortcut updated!"), OriginSetupService.CanonicalLauncherDir),
                 "Base C:\\GTA 6 ORIGIN",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
@@ -360,7 +493,7 @@ public partial class MainWindow : Window
         {
             LocBox.Show(
                 this,
-                $"Não foi possível gravar em {OriginSetupService.CanonicalLauncherDir}:\n{err}",
+                string.Format(Localizer.T("Could not write to {0}:\n{1}"), OriginSetupService.CanonicalLauncherDir, err),
                 "Base C:\\GTA 6 ORIGIN",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
@@ -374,14 +507,14 @@ public partial class MainWindow : Window
             RefreshOriginBaseUiStatus();
             LocBox.Show(
                 this,
-                $"Atalho criado na Área de Trabalho:\n{OriginSetupService.DesktopShortcutPath}",
-                "Atalho Criado",
+                string.Format(Localizer.T("Shortcut created on Desktop:\n{0}"), OriginSetupService.DesktopShortcutPath),
+                "Shortcut Created",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);
         }
         else
         {
-            LocBox.Show(this, $"Falha ao criar atalho:\n{err}", "Atalho", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LocBox.Show(this, string.Format(Localizer.T("Failed to create shortcut:\n{0}"), err), "Shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -431,7 +564,7 @@ public partial class MainWindow : Window
         if (AutoUpdateToggle == null) return;
         AutoUpdateToggle.IsChecked = false;
         AutoUpdateToggle.IsEnabled = false;
-        AutoUpdateToggle.Content = "Auto Update: OFF (LOCKED)";
+        AutoUpdateToggle.Content = Localizer.T("Auto Update: OFF (LOCKED)");
         _config.AutoUpdate = false;
         _configService.Save(_config);
     }
@@ -490,7 +623,7 @@ public partial class MainWindow : Window
     private async void DeleteCnfCache_Click(object sender, RoutedEventArgs e)
     {
         if (!Directory.Exists(CnfCacheDir)) return;
-        if (LocBox.Show($"Limpar o cache de shaders em {CnfCacheDir}?", "Cache", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+        if (LocBox.Show(string.Format(Localizer.T("Clear the shader cache in {0}?"), CnfCacheDir), "Cache", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             return;
         try
         {
@@ -499,7 +632,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            LocBox.Show("Erro ao limpar cache: " + ex.Message, "Erro", MessageBoxButton.OK, MessageBoxImage.Error);
+            LocBox.Show(string.Format(Localizer.T("Error clearing cache: {0}"), ex.Message), "Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 }

@@ -1,0 +1,369 @@
+name: Community Hub Ingest
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  ingest:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'community-submission') ||
+      startsWith(github.event.issue.title, '[HQ-COMMUNITY]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate, sanitize & update data/community-hub.json
+        id: process
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+          import re
+          import sys
+          import uuid
+
+          DB_PATH = "data/community-hub.json"
+          QUARANTINED = {"vodka", "skuza-vodka"}
+          HANDLE_RE = re.compile(r"^@?[A-Za-z0-9_-]{1,24}$")
+          URL_RE = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+          HTML_RE = re.compile(r"<[^>]+>")
+          JSON_BLOCK_RE = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
+
+          ALLOWED_INI_KEYS = {
+              # CnfSettings.Picture
+              "resolution", "frame_rate", "upscaler", "upscaler_mode", "upscaler_sharpening",
+              "frame_generation", "frame_generator", "reflex", "texture_detail", "scaling_mode",
+              "taa", "motion_blur", "motion_blur_limit", "motion_blur_scale", "gamma", "sync_interval",
+              # CnfSettings.Untested
+              "desired_fps", "directional_shadow_quality", "global_illumination_quality",
+              "graphics_quality_preset", "lighting_quality", "local_shadow_quality", "mirror_quality",
+              "particle_quality", "reflection_quality", "subsurface_scatter_quality", "tessellation",
+              "texture_quality", "volumetrics_quality", "water_quality", "async_compute_enabled",
+              "alpha_transmission", "bvh_quality", "damage_models_enabled", "decal_quality",
+              "decoration_resolution_shift", "deepsurface_quality", "directional_screen_space_shadow_quality",
+              "fur_display_quality", "grass_lod", "hair_gpu_memory_budget", "hair_simulation_quality",
+              "lod_scale", "tex_lod_scale_global", "tex_lod_scale_mat_high", "tex_lod_scale_mat_med",
+              "tex_lod_scale_mat_low", "tex_lod_scale_buildings", "tex_lod_scale_objects",
+              "tex_lod_scale_hd", "tex_lod_scale_orphan_hd", "tex_lod_scale_lod", "tex_lod_scale_slod1",
+              "tex_lod_scale_slod2", "tex_lod_scale_slod3", "tex_lod_scale_slod4", "small_cull_threshold",
+              "max_tex_upgrades_per_frame", "texture_streaming_quality", "lens_flares_screen_res_div_exponent",
+              "ped_max_texture_quality", "ped_prop_max_texture_quality", "pom_quality",
+              "rt_directional_shadows", "rt_local_shadows", "rt_lod_light_shadows", "rt_dynamic_shadows",
+              "shadow_alpha_shadow_quality", "shadow_alpha_tinted_shadows", "shadow_grass_shadows",
+              "shadow_long_shadows", "shadow_particle_shadows", "shadow_soft_shadows",
+              "sharpen_intensity", "ssro_sample_count", "transfer_queues_enabled", "tree_quality",
+              "tree_tessellation_enabled", "imposter_quality", "vehicle_lod_bias",
+              "vehicle_max_texture_quality", "vehicle_hd_count", "volumetrics_lighting_quality",
+              "volumetrics_raymarch_resolution_unclamped", "water_lighting_quality",
+              "water_reflection_res_x", "water_reflection_res_y", "water_reflection_ssr",
+              "water_simulation_quality", "water_surface_wave_sim_quality", "water_tessellation_quality",
+              "weapon_max_texture_quality", "world_height_shadow_quality", "map_msaa",
+              "vrs_enabled", "timecycle_quality", "manual_mip_bias",
+              # Larp extra / renamed keys
+              "language", "hud_placement", "hud_scale", "exposure", "nvapi_cvv", "first_person",
+              "perf_overlay", "panel_corner", "panel_scale", "panel_opacity", "panel_color",
+              "display_mode", "stretch", "stream_budget", "card_budget", "keep_graphics_pipelines",
+              "object_detail_distance", "texture_distance_all", "texture_distance_high_mat",
+              "texture_distance_medium_mat", "texture_distance_low_mat", "texture_distance_buildings",
+              "texture_distance_objects", "texture_distance_hd_models", "texture_distance_lone_hd",
+              "texture_distance_distant", "texture_distance_far_1", "texture_distance_far_2",
+              "texture_distance_far_3", "texture_distance_far_4", "texture_upgrades_a_frame",
+              "decoration_texture_shift", "texture_level_bias", "people_texture_limit",
+              "people_props_texture_limit", "vehicle_texture_limit", "weapon_texture_limit",
+              # Darner keys
+              "DARNER_HUD_SIDE", "DARNER_PANEL_SEE", "DARNER_HDR", "DARNER_KEY_STICK_MENU",
+              "DARNER_SKIP_BINK", "DARNER_ADVISOR", "DARNER_CONTROLS", "DARNER_VEHICLE_AUTO_CENTER",
+              "DARNER_IME_ENGLISH", "DARNER_ADAPTER", "DARNER_NO_VIGNETTE", "DARNER_NO_AIM_VIGNETTE",
+              "DARNER_NO_SCREEN_GRADIENT", "DARNER_NO_SCREEN_OVERLAY", "DARNER_NO_LENS_FLARE",
+              "DARNER_NO_DOF", "DARNER_MOVIE_GATE", "DARNER_FORCE_MFG_RTX40", "DARNER_SHARPEN",
+              "DARNER_SHARPENER", "DARNER_MIP_BIAS", "DARNER_AMBIENT", "DARNER_SHADOW_LIFT",
+              "DARNER_PROBE_NEUTRAL", "DARNER_AMBIENT_SPECULAR", "DARNER_AMBIENT_AIR",
+              "DARNER_MENU_RT", "DARNER_WATER_LIGHT", "DARNER_LEAVE_OUT", "DARNER_PAINTED_EVERY",
+              "DARNER_EARLY_DEPTH", "DARNER_WC_NO_BACK", "DARNER_SOFT_VIEWS", "DARNER_TEXTURE_NO_WAIT",
+              "DARNER_RELAY", "DARNER_CARD_STEPS", "DARNER_PLACED_FILLS", "DARNER_INPLACE_VIEW",
+              "DARNER_NARROW_BARRIERS", "DARNER_INDIRECT_BATCH", "DARNER_CARD_BUFFERS_MIN_KB",
+              "DARNER_PORT_CONSTANTS", "DARNER_THIN", "DARNER_JOIN_PARTS", "DARNER_ASYNC_SUBMIT",
+              "DARNER_VRAM_BUDGET_MB", "DARNER_CLEAR_SHADERS", "DARNER_PRELOAD",
+              "DARNER_DLSS", "DARNER_DLSS_MODE", "DARNER_DLSS_MODEL", "DARNER_FG",
+              "DARNER_FRAME_GEN", "DARNER_FRAME_GEN_TYPE", "DARNER_FPS_CAP", "DARNER_FPS",
+              "DARNER_CONSOLE", "DARNER_SERIES_X_PICTURE", "DARNER_SERIES_S_PICTURE",
+              "DARNER_FPS_TOP", "DARNER_HUD", "DARNER_STATS", "DARNER_FULLSCREEN",
+              "DARNER_MOUSE_CAPTURE", "DARNER_MNK", "DARNER_RESOLUTION", "DARNER_RT",
+              "DARNER_REFLEX", "DARNER_TEXTURE_DETAIL", "DARNER_MFG", "DARNER_OVERLAY",
+          }
+          ALLOWED_INI_MAP = {k.lower(): k for k in ALLOWED_INI_KEYS}
+
+          def set_output(name, val):
+              out_path = os.environ.get("GITHUB_OUTPUT")
+              if out_path:
+                  with open(out_path, "a", encoding="utf-8") as f:
+                      f.write(f"{name}={val}\n")
+
+          def fail(reason):
+              set_output("accepted", "false")
+              set_output("reason", reason)
+              print(f"Rejected: {reason}")
+              sys.exit(0)
+
+          def normalize_slug(raw):
+              s = (raw or "").strip().lower()
+              if s in ("cnf", "hivequeen-larp", "hivequeen_larp"):
+                  return "hivequeen-larp"
+              s = re.sub(r"[^a-z0-9_-]+", "-", s).strip("-")
+              return s
+
+          def sanitize_text(raw, max_len):
+              s = HTML_RE.sub(" ", str(raw or ""))
+              s = URL_RE.sub("", s)
+              s = re.sub(r"\s+", " ", s.replace("\r", " ").replace("\n", " ")).strip()
+              return s[:max_len].strip()
+
+          def sanitize_creator(mode, handle):
+              m = str(mode or "anonymous").strip().lower()
+              if m not in ("anonymous", "x", "github"):
+                  m = "anonymous"
+              if m == "anonymous":
+                  return "anonymous", ""
+              h = str(handle or "").strip()
+              if not HANDLE_RE.match(h):
+                  return "anonymous", ""
+              if m == "x" and not h.startswith("@"):
+                  h = "@" + h
+              elif m == "github" and h.startswith("@"):
+                  h = h.lstrip("@")
+              return m, h
+
+          def clamp_stars(val):
+              try:
+                  return max(1, min(5, int(val)))
+              except Exception:
+                  return 5
+
+          def bayesian(votes, raw_avg):
+              if votes <= 0:
+                  return 0.0
+              return round((votes * raw_avg + 3.0 * 3.80) / (votes + 3.0), 2)
+
+          body = os.environ.get("ISSUE_BODY", "")
+          m = JSON_BLOCK_RE.search(body)
+          if not m:
+              fail("No valid ```json ... ``` block found in issue body.")
+
+          try:
+              payload = json.loads(m.group(1))
+          except Exception as exc:
+              fail(f"Invalid JSON syntax: {exc}")
+
+          if not isinstance(payload, dict):
+              fail("JSON payload must be an object.")
+
+          sub_type = str(payload.get("type", "")).strip().lower()
+          if sub_type not in ("rating", "preset"):
+              fail("Payload 'type' must be 'rating' or 'preset'.")
+
+          with open(DB_PATH, "r", encoding="utf-8") as f:
+              db = json.load(f)
+
+          def merge_rating(slug, fps_s, stab_s, vis_s, inp_s):
+              weighted = round(0.30 * fps_s + 0.30 * stab_s + 0.25 * vis_s + 0.15 * inp_s, 2)
+              ratings = db.setdefault("ratings", [])
+              target = next((r for r in ratings if r.get("portSlug", "").lower() == slug), None)
+              if target is None:
+                  ratings.append({
+                      "portSlug": slug,
+                      "voteCount": 1,
+                      "avgFps": float(fps_s),
+                      "avgStability": float(stab_s),
+                      "avgVisual": float(vis_s),
+                      "avgInput": float(inp_s),
+                      "rawAverage": weighted,
+                      "bayesianScore": bayesian(1, weighted),
+                      "hasUserLocalVote": False,
+                  })
+              else:
+                  n = int(target.get("voteCount", 0))
+                  new_n = n + 1
+                  target["avgFps"] = round((target.get("avgFps", 0.0) * n + fps_s) / new_n, 2)
+                  target["avgStability"] = round((target.get("avgStability", 0.0) * n + stab_s) / new_n, 2)
+                  target["avgVisual"] = round((target.get("avgVisual", 0.0) * n + vis_s) / new_n, 2)
+                  target["avgInput"] = round((target.get("avgInput", 0.0) * n + inp_s) / new_n, 2)
+                  target["rawAverage"] = round((target.get("rawAverage", 0.0) * n + weighted) / new_n, 2)
+                  target["voteCount"] = new_n
+                  target["bayesianScore"] = bayesian(new_n, target["rawAverage"])
+              return weighted
+
+          summary_msg = ""
+
+          if sub_type == "rating":
+              slug = normalize_slug(payload.get("portSlug"))
+              if not slug or slug in QUARANTINED:
+                  fail(f"Port slug '{slug}' is missing or quarantined.")
+              fps_s = clamp_stars(payload.get("fpsStars"))
+              stab_s = clamp_stars(payload.get("stabilityStars"))
+              vis_s = clamp_stars(payload.get("visualStars"))
+              inp_s = clamp_stars(payload.get("inputStars"))
+              weighted = merge_rating(slug, fps_s, stab_s, vis_s, inp_s)
+              summary_msg = f"Merged rating for `{slug}` (weighted {weighted:.2f}★)."
+
+          elif sub_type == "preset":
+              raw_preset = payload.get("preset") if isinstance(payload.get("preset"), dict) else payload
+              slug = normalize_slug(raw_preset.get("portSlug"))
+              if not slug or slug in QUARANTINED:
+                  fail(f"Port slug '{slug}' is missing or quarantined.")
+
+              raw_ini = raw_preset.get("iniSettings")
+              if not isinstance(raw_ini, dict) or not raw_ini:
+                  fail("Preset must include a non-empty 'iniSettings' object.")
+
+              clean_ini = {}
+              for k, v in raw_ini.items():
+                  canon_k = ALLOWED_INI_MAP.get(str(k).strip().lower())
+                  if not canon_k:
+                      continue
+                  val_s = str(v).replace("\r", "").replace("\n", "").strip()
+                  if not val_s or len(val_s) > 64 or any(ch in val_s for ch in "=[];#<>"):
+                      continue
+                  if URL_RE.search(val_s):
+                      continue
+                  clean_ini[canon_k] = val_s
+
+              if not clean_ini:
+                  fail("No allowlisted INI settings remained after sanitization.")
+
+              c_mode, c_handle = sanitize_creator(raw_preset.get("creatorMode"), raw_preset.get("creatorHandle"))
+              res = str(raw_preset.get("resolution", "2560x1440")).strip().lower()
+              if res not in ("3840x2160", "2560x1440", "1920x1080", "1664x936", "1280x720"):
+                  res = "2560x1440"
+              console = "series-s" if str(raw_preset.get("consoleMode", "")).strip().lower() == "series-s" else "series-x"
+              gpu_model = sanitize_text(raw_preset.get("gpuModel"), 64) or "Unknown GPU"
+              vendor = str(raw_preset.get("gpuVendor", "")).strip()
+              if vendor not in ("NVIDIA", "AMD", "Intel"):
+                  gl = gpu_model.lower()
+                  vendor = "NVIDIA" if ("nvidia" in gl or "rtx" in gl or "gtx" in gl) else ("AMD" if ("amd" in gl or "radeon" in gl or "rx " in gl) else "Unknown")
+
+              star_score = 4.8
+              rating_obj = payload.get("rating")
+              if isinstance(rating_obj, dict):
+                  fps_s = clamp_stars(rating_obj.get("fpsStars"))
+                  stab_s = clamp_stars(rating_obj.get("stabilityStars"))
+                  vis_s = clamp_stars(rating_obj.get("visualStars"))
+                  inp_s = clamp_stars(rating_obj.get("inputStars"))
+                  star_score = merge_rating(slug, fps_s, stab_s, vis_s, inp_s)
+
+              preset_id = re.sub(r"[^a-z0-9_-]", "", str(raw_preset.get("id", "")).strip().lower())[:48]
+              if not preset_id:
+                  preset_id = f"comm-{slug}-{uuid.uuid4().hex[:8]}"
+
+              now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+              entry = {
+                  "id": preset_id,
+                  "portSlug": slug,
+                  "portDisplayName": sanitize_text(raw_preset.get("portDisplayName"), 48) or slug,
+                  "title": sanitize_text(raw_preset.get("title"), 80) or f"{gpu_model} Preset",
+                  "cpuModel": sanitize_text(raw_preset.get("cpuModel"), 64) or "Unknown CPU",
+                  "gpuModel": gpu_model,
+                  "gpuVendor": vendor,
+                  "vramGb": max(1, min(128, int(raw_preset.get("vramGb", 8) or 8))),
+                  "ramGb": max(4, min(512, int(raw_preset.get("ramGb", 16) or 16))),
+                  "consoleMode": console,
+                  "resolution": res,
+                  "upscalerSummary": sanitize_text(raw_preset.get("upscalerSummary"), 48) or "Default",
+                  "fpsNative": max(0, min(500, int(raw_preset.get("fpsNative", 30) or 30))),
+                  "fpsUpscaled": max(0, min(500, int(raw_preset.get("fpsUpscaled", 30) or 30))),
+                  "starScore": star_score,
+                  "voteCount": 1,
+                  "usedCount": 1,
+                  "creatorMode": c_mode,
+                  "creatorHandle": c_handle,
+                  "notes": sanitize_text(raw_preset.get("notes"), 240),
+                  "isVerifiedBaseline": False,
+                  "iniSettings": clean_ini,
+                  "updatedAtUtc": now_iso,
+              }
+
+              presets = db.setdefault("presets", [])
+              existing_idx = next((i for i, p in enumerate(presets) if p.get("id") == preset_id), None)
+              if existing_idx is not None:
+                  entry["usedCount"] = max(1, int(presets[existing_idx].get("usedCount", 1)))
+                  entry["voteCount"] = max(1, int(presets[existing_idx].get("voteCount", 1)))
+                  presets[existing_idx] = entry
+              else:
+                  presets.append(entry)
+
+              summary_msg = f"Ingested preset `{preset_id}` for `{slug}` ({len(clean_ini)} allowlisted keys)."
+
+          db["updatedAtUtc"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          with open(DB_PATH, "w", encoding="utf-8") as f:
+              json.dump(db, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+
+          set_output("accepted", "true")
+          set_output("summary", summary_msg)
+          print(summary_msg)
+          PY
+
+      - name: Commit updated community-hub.json
+        if: steps.process.outputs.accepted == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/community-hub.json
+          if ! git diff --cached --quiet; then
+            git commit -m "community: ingest issue #${{ github.event.issue.number }}"
+            git push
+          fi
+
+      - name: Comment & close accepted issue
+        if: steps.process.outputs.accepted == 'true'
+        uses: actions/github-script@v7
+        env:
+          SUMMARY: ${{ steps.process.outputs.summary }}
+        with:
+          script: |
+            const summary = process.env.SUMMARY || 'Submission accepted.';
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `✅ **Hive Queen Community Hub:** ${summary}\n\n\`data/community-hub.json\` has been updated.`
+            });
+            await github.rest.issues.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              state: 'closed',
+              state_reason: 'completed'
+            });
+
+      - name: Comment & close rejected issue
+        if: steps.process.outputs.accepted != 'true'
+        uses: actions/github-script@v7
+        env:
+          REASON: ${{ steps.process.outputs.reason }}
+        with:
+          script: |
+            const reason = process.env.REASON || 'Validation failed.';
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: `⛔ **Hive Queen Community Hub:** Submission rejected.\n\nReason: ${reason}`
+            });
+            await github.rest.issues.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              state: 'closed',
+              state_reason: 'not_planned'
+            });

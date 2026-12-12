@@ -1,4 +1,4 @@
-# Hive Queen Launcher — v2.3.0 (Cyber-Hive Edition)
+# Hive Queen Launcher — v2.4.0 (Cyber-Hive Community Edition)
 
 Launcher Windows (WPF / .NET 8) independente focado em **segurança, isolamento total entre ports, transparência e contenção contra supply-chain**, distribuído sob a licença **GPL-2.0-only**.
 
@@ -13,11 +13,17 @@ Launcher Windows (WPF / .NET 8) independente focado em **segurança, isolamento 
 
 ---
 
-## Novidades da v2.3.0
-* **Darner (TrustNo1 `v2026.12.11.02`) em Destaque no Topo (#1 Platina):** integrado ao lado do **HiveQueen-Larp** com todas as camadas de proteção Hive Queen (`DARNER_UPDATE_CHECK=0`, isolamento `DARNER_HOME`, SHA-256 pinning e Shared Save Vault).
-* **Neutralização Automática Pré-Compilação (Hive-Shield):** ao sincronizar ou compilar qualquer port (como Darner ou LarpCity), o Launcher remove automaticamente scripts `.bat`/`.ps1` perigosos ou de elevação (`*Defender-Exclusion*.bat`, `*RunAsAdmin*.bat`, `Add-MpPreference` / `ExclusionPath`) antes de auditar e compilar, sem precisar manter um fork separado só para remover scripts.
-* **Botão "Sanitizar Build" (Limpeza Completa):** novo botão vermelho em todas as builds (inclusive em ports bloqueados/quarentena) que remove **toda a cadeia de arquivos** da build escolhida (pasta isolada de instalação/cache, código-fonte Git isolado, cache Rust `CargoTarget` e registro SHA-256), preservando 100% os seus saves no **Shared Save Vault** e a pasta do jogo.
-* **Quarentena de Segurança (`VODKA`):** animação de grades/cadeado e bloqueio total de sincronização, compilação e execução para builds com brechas abertas no launcher/updater.
+## Novidades da v2.4.0
+* **Community Hub Zero-Server (Avaliações 5★ & Ranking de Hardware via GitHub):** avalie ports em 4 critérios (`FPS`, `Estabilidade`, `Visual`, `Input`) com cálculo **Bayesian Score** exibido na Home, barra lateral e detalhes do port. Compartilhe e aplique **Presets de Hardware** (`.hqpreset` ou via Issue Template + GitHub Actions `community-ingest.yml`), sempre offline-first e com allowlist estrita de chaves INI.
+* **Detector de Hardware Opt-In & Config/FPS Pós-1ª-Execução:** botão opcional **Detectar Meu PC** (nunca roda em segundo plano nem coleta seriais/MAC/usuário) que lê apenas CPU, RAM e GPU/VRAM para ranquear presets por `% Match`. Aplica presets diretamente no `settings.ini` / `darner-settings.txt` (com backup `.hq.bak` e *Staged Presets* antes da 1ª execução) e inclui toggle para o **Overlay de FPS no jogo**.
+* **Localização 100% Bidirecional PT-BR / EN:** alternância instantânea e completa entre **Português (BR)** e **English** em todas as abas, cards, badges, diálogos e janelas.
+* **Layout Moderno Gaming / Community Hub + Atalhos:** nova aba **Comunidade & Presets**, identidade opcional (`Anônimo` / `@X` / `@GitHub`), opção **Reduzir Animações** e atalhos rápidos (`Ctrl+1`..`Ctrl+6`, `Ctrl+F`, `F5`, `F1`).
+* **Cyber-Queen Mecha-Bee 60 FPS & `KeybindsWindow` Dark Cyber-Hive:** mascote vetorial `CyberBeeOverlay` em 60 FPS (com pausa automática ao minimizar) e modal `KeybindsWindow` atualizado com os atalhos do Launcher, `HiveQueen-Larp` (`F9`/`F10`) e `Darner` (`F1`/`F2`/`F3`).
+
+## Novidades Anteriores (v2.3.0)
+* **Darner (TrustNo1) em Destaque no Topo (#1 Platina):** integrado ao lado do **HiveQueen-Larp** com todas as camadas de proteção Hive Queen (`DARNER_UPDATE_CHECK=0`, isolamento `DARNER_HOME`, SHA-256 pinning e Shared Save Vault).
+* **Neutralização Automática Pré-Compilação (Hive-Shield):** remove scripts `.bat`/`.ps1` perigosos ou de elevação antes de auditar e compilar qualquer port.
+* **Botão "Sanitizar Build" & Quarentena (`VODKA`):** limpeza completa por build preservando o **Shared Save Vault**, e bloqueio total de builds em quarentena (inclusive contra votos e presets).
 
 ---
 

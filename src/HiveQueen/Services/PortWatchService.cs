@@ -46,18 +46,45 @@ public static class PortWatchService
         !string.IsNullOrWhiteSpace(slug) && QuarantinedSlugs.ContainsKey(slug.Trim());
 
     public static string? GetQuarantineReason(string? slug) =>
-        !string.IsNullOrWhiteSpace(slug) && QuarantinedSlugs.TryGetValue(slug.Trim(), out var reason) ? reason : null;
+        TryGetRawQuarantineReason(slug, out var reason) ? Localizer.T(reason) : null;
+
+    private static bool TryGetRawQuarantineReason(string? slug, out string reason)
+    {
+        if (!string.IsNullOrWhiteSpace(slug) && QuarantinedSlugs.TryGetValue(slug.Trim(), out var r))
+        {
+            reason = r;
+            return true;
+        }
+        reason = "";
+        return false;
+    }
 
     private static readonly object SyncLock = new();
     private static List<PortWatchEntry> _ports = BuildDefaultSnapshot();
+    private static string _lastUpdatedRaw = $"Snapshot {SnapshotTimestampUtc}";
 
-    public static string LastUpdatedLabel { get; private set; } = $"Snapshot {SnapshotTimestampUtc}";
+    public static string LastUpdatedLabel
+    {
+        get
+        {
+            lock (SyncLock)
+                return Localizer.T(_lastUpdatedRaw);
+        }
+    }
+
+    private static PortWatchEntry LocalizeEntry(PortWatchEntry entry) =>
+        entry with
+        {
+            Summary = Localizer.T(entry.Summary),
+            Details = Localizer.T(entry.Details),
+            QuarantineReason = entry.QuarantineReason == null ? null : Localizer.T(entry.QuarantineReason)
+        };
 
     /// <summary>Returns the current ranked PortWatch VI list (offline-safe, zero network calls).</summary>
     public static IReadOnlyList<PortWatchEntry> GetPorts()
     {
         lock (SyncLock)
-            return _ports.ToList();
+            return _ports.Select(LocalizeEntry).ToList();
     }
 
     /// <summary>Finds a PortWatch entry by slug (accepts "cnf" as alias for "larp-original").</summary>
@@ -67,7 +94,10 @@ public static class PortWatchService
         var norm = slug.Trim().ToLowerInvariant();
         if (norm == "cnf") norm = "larp-original";
         lock (SyncLock)
-            return _ports.FirstOrDefault(p => string.Equals(p.Slug, norm, StringComparison.OrdinalIgnoreCase));
+        {
+            var found = _ports.FirstOrDefault(p => string.Equals(p.Slug, norm, StringComparison.OrdinalIgnoreCase));
+            return found == null ? null : LocalizeEntry(found);
+        }
     }
 
     /// <summary>Returns the effective source input (user override if configured, else default GitUrl).</summary>
@@ -123,7 +153,7 @@ public static class PortWatchService
             using var resp = await http.GetAsync(CommunityDataUrl, ct);
             if (!resp.IsSuccessStatusCode)
             {
-                var msg = $"PortWatch HTTP {(int)resp.StatusCode}";
+                var msg = string.Format(Localizer.T("PortWatch HTTP {0}"), (int)resp.StatusCode);
                 return (false, GetPorts(), msg);
             }
 
@@ -133,7 +163,7 @@ public static class PortWatchService
 
             var parsed = ParseCommunityJson(root);
             if (parsed.Count == 0)
-                return (false, GetPorts(), "No active cloneable ports parsed from PortWatch feed.");
+                return (false, GetPorts(), Localizer.T("No active cloneable ports parsed from PortWatch feed."));
 
             var updatedAt = root.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String
                 ? u.GetString() ?? DateTime.UtcNow.ToString("O")
@@ -142,7 +172,7 @@ public static class PortWatchService
             lock (SyncLock)
             {
                 _ports = parsed;
-                LastUpdatedLabel = updatedAt;
+                _lastUpdatedRaw = updatedAt;
             }
 
             return (true, GetPorts(), Localizer.T("PortWatch refreshed."));
@@ -192,11 +222,11 @@ public static class PortWatchService
                 SupportsAmd: amd,
                 GitUrl: gitUrl,
                 Summary: IsQuarantinedSlug(slug) ? "🔒 BLOQUEADO — SOB REVISÃO DE SEGURANÇA (sincronização e execução impedidas)" : summary,
-                Details: IsQuarantinedSlug(slug) ? (GetQuarantineReason(slug) ?? details) : details,
+                Details: TryGetRawQuarantineReason(slug, out var rawQ) ? rawQ : details,
                 IsolatedInstallDir: Paths.GetPortInstallDir(slug),
                 IsolatedSourceDir: Paths.GetPortSourceDir(slug),
                 IsQuarantined: IsQuarantinedSlug(slug),
-                QuarantineReason: GetQuarantineReason(slug));
+                QuarantineReason: TryGetRawQuarantineReason(slug, out var rawQ2) ? rawQ2 : null);
 
         return
         [
@@ -240,7 +270,7 @@ public static class PortWatchService
                 99, "vodka", "vodka", 86.1, true, false,
                 "https://github.com/skuza-oss/vodka",
                 "🔒 BLOQUEADO — SOB REVISÃO DE SEGURANÇA",
-                GetQuarantineReason("vodka")!)
+                TryGetRawQuarantineReason("vodka", out var vodkaReason) ? vodkaReason : "")
         ];
     }
 
@@ -292,7 +322,7 @@ public static class PortWatchService
                 continue;
 
             var isQ = IsQuarantinedSlug(c.Slug);
-            var qReason = GetQuarantineReason(c.Slug);
+            var qReason = TryGetRawQuarantineReason(c.Slug, out var rawQ) ? rawQ : null;
             var entry = new PortWatchEntry(
                 Rank: isQ ? 99 : rank,
                 Name: c.Name,

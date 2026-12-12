@@ -8,7 +8,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>HiveQueen</AssemblyName>
     <RootNamespace>HiveQueen</RootNamespace>
-    <Version>2.3.0</Version>
+    <Version>2.4.0</Version>
+    <AssemblyVersion>2.4.0.0</AssemblyVersion>
+    <FileVersion>2.4.0.0</FileVersion>
     <AssemblyTitle>Hive Queen Launcher</AssemblyTitle>
     <Product>Hive Queen Launcher</Product>
     <Company>Hive Queen Project</Company>
@@ -20,6 +22,9 @@
 
   <ItemGroup>
     <Content Include="Data\runners.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Data\community-hub.seed.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Resource Include="assets\hivequeen-logo.png" />

@@ -11,7 +11,8 @@
         WindowStartupLocation="CenterScreen"
         Background="#090C12"
         Foreground="#F8FAFC"
-        FontFamily="Segoe UI">
+        FontFamily="Segoe UI"
+        PreviewKeyDown="Window_PreviewKeyDown">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="36"
@@ -130,6 +131,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Root" Property="Background" Value="#182030"/>
+                                <Setter TargetName="Root" Property="BorderBrush" Value="#334155"/>
                                 <Setter Property="Foreground" Value="#F8FAFC"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
@@ -858,23 +860,52 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Home Nav -->
+                    <!-- HUB & COMUNIDADE -->
                     <StackPanel Grid.Row="1" Margin="0,0,0,8">
+                        <TextBlock Text="HUB &amp; COMUNIDADE"
+                                   FontSize="9.5" FontWeight="Bold" Foreground="#94A3B8"
+                                   Margin="6,0,0,4"/>
                         <RadioButton x:Name="HomeNavButton" GroupName="Nav"
                                      Style="{StaticResource NavRadioStyle}"
                                      IsChecked="True"
                                      Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M12,2 L21,7 L21,17 L12,22 L3,17 L3,7 Z" Width="15" Height="15" Stretch="Uniform"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="M12,2 L21,7 L21,17 L12,22 L3,17 L3,7 Z" Width="15" Height="15" Stretch="Uniform"
                                       Stroke="#F59E0B" StrokeThickness="2" Fill="Transparent" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Colmeia (Início)" VerticalAlignment="Center"/>
-                            </StackPanel>
+                                <TextBlock Grid.Column="1" Text="Colmeia (Início)" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Text="Ctrl+1" FontSize="9.5" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </Grid>
+                        </RadioButton>
+                        <RadioButton x:Name="CommunityNavButton" GroupName="Nav"
+                                     Style="{StaticResource NavRadioStyle}"
+                                     Checked="Nav_Checked">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="M12,2 L14.9,8.6 L22,9.3 L16.6,14 L18.2,21 L12,17.3 L5.8,21 L7.4,14 L2,9.3 L9.1,8.6 Z"
+                                      Width="14" Height="14" Stretch="Uniform"
+                                      Stroke="#38BDF8" StrokeThickness="1.9" Fill="#3338BDF8" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1" Text="Comunidade &amp; Presets" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <Border Grid.Column="2" Background="#1F38BDF8" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="8" Padding="5,0.5" Margin="4,0,4,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="CommunitySidebarBadgeText" Text="0" FontSize="9.5" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                </Border>
+                                <TextBlock Grid.Column="3" Text="Ctrl+2" FontSize="9.5" Foreground="#64748B" VerticalAlignment="Center"/>
+                            </Grid>
                         </RadioButton>
                     </StackPanel>
 
-                    <!-- FEATURED TOP PORT: HiveQueen-Larp (Animated Metallic Gold Reflection Sweep) -->
+                    <!-- FEATURED TOP PORTS: HiveQueen-Larp & Darner -->
                     <StackPanel Grid.Row="2" Margin="0,0,0,8">
-                        <TextBlock Text="PORT OFICIAL EM DESTAQUE"
+                        <TextBlock Text="PORTS EM DESTAQUE"
                                    FontSize="9.5" FontWeight="Bold" Foreground="#FBBF24"
                                    Margin="6,0,0,4"/>
                         <Border x:Name="FeaturedLarpContainer"
@@ -958,15 +989,17 @@
                                                                        FontSize="13.5" FontWeight="Bold"
                                                                        Foreground="#FEF3C7"
                                                                        TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Text="Hardened · Isolado"
-                                                                       FontSize="9.5" Foreground="#FBBF24"/>
+                                                            <StackPanel Orientation="Horizontal">
+                                                                <TextBlock Text="Hardened · Ctrl+3"
+                                                                           FontSize="9.5" Foreground="#FBBF24" VerticalAlignment="Center"/>
+                                                            </StackPanel>
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,4,0">
-                                                            <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="4,1" Margin="0,0,3,0">
-                                                                <TextBlock Text="NV" FontSize="8.5" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                            <Border x:Name="CnfSidebarStarBadge" Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="5" Padding="5,1" Margin="0,0,4,0">
+                                                                <TextBlock x:Name="CnfSidebarStarText" Text="★ —" FontSize="9" FontWeight="Bold" Foreground="#FDE047"/>
                                                             </Border>
-                                                            <Border Background="#22DC2626" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="4" Padding="4,1">
-                                                                <TextBlock Text="AMD" FontSize="8.5" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                                            <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="4,1">
+                                                                <TextBlock Text="NV/AMD" FontSize="8" FontWeight="Bold" Foreground="#4ADE80"/>
                                                             </Border>
                                                         </StackPanel>
                                                     </Grid>
@@ -1031,11 +1064,11 @@
                                                        FontSize="9.5" Foreground="#7DD3FC"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,4,0">
-                                            <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="4,1" Margin="0,0,3,0">
-                                                <TextBlock Text="NV" FontSize="8.5" FontWeight="Bold" Foreground="#4ADE80"/>
+                                            <Border x:Name="DarnerSidebarStarBadge" Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="5" Padding="5,1" Margin="0,0,4,0">
+                                                <TextBlock x:Name="DarnerSidebarStarText" Text="★ —" FontSize="9" FontWeight="Bold" Foreground="#FDE047"/>
                                             </Border>
-                                            <Border Background="#22DC2626" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="4" Padding="4,1">
-                                                <TextBlock Text="AMD" FontSize="8.5" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                            <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="4,1">
+                                                <TextBlock Text="NV/AMD" FontSize="8" FontWeight="Bold" Foreground="#4ADE80"/>
                                             </Border>
                                         </StackPanel>
                                     </Grid>
@@ -1144,18 +1177,22 @@
                                                                    Foreground="{Binding TierAccentForeground}"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </StackPanel>
-                                                    <!-- Compact NV / AMD Pills (normal ports) -->
+                                                    <!-- Compact Golden Star + NV/AMD Pills (normal ports) -->
                                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
                                                                 Visibility="{Binding NotQuarantined, Converter={StaticResource BoolToVis}}">
+                                                        <Border Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1"
+                                                                CornerRadius="5" Padding="4.5,1" Margin="0,0,3,0">
+                                                            <TextBlock Text="{Binding StarBadgeText}" FontSize="8.5" FontWeight="Bold" Foreground="#FDE047"/>
+                                                        </Border>
                                                         <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1"
-                                                                CornerRadius="4" Padding="4,1" Margin="0,0,2.5,0"
+                                                                CornerRadius="4" Padding="3.5,1" Margin="0,0,2,0"
                                                                 Visibility="{Binding Entry.SupportsNvidia, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock Text="NV" FontSize="8" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                            <TextBlock Text="NV" FontSize="7.5" FontWeight="Bold" Foreground="#4ADE80"/>
                                                         </Border>
                                                         <Border Background="#22DC2626" BorderBrush="#EF4444" BorderThickness="1"
-                                                                CornerRadius="4" Padding="4,1"
+                                                                CornerRadius="4" Padding="3.5,1"
                                                                 Visibility="{Binding Entry.SupportsAmd, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock Text="AMD" FontSize="8" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                                            <TextBlock Text="AMD" FontSize="7.5" FontWeight="Bold" Foreground="#FCA5A5"/>
                                                         </Border>
                                                     </StackPanel>
                                                     <!-- Pulsing Padlock Badge (quarantined ports) -->
@@ -1198,44 +1235,91 @@
                         </ScrollViewer>
                     </DockPanel>
 
-                    <!-- Utility Navigation (Compact) -->
+                    <!-- COFRE & SEGURANÇA + Bottom Pinned Profile & System Dock -->
                     <StackPanel Grid.Row="4" Margin="0,4,0,6">
                         <Border Height="1" Background="#243044" Margin="2,0,2,6"/>
+                        <TextBlock Text="COFRE &amp; SEGURANÇA"
+                                   FontSize="9.5" FontWeight="Bold" Foreground="#94A3B8"
+                                   Margin="6,0,0,3"/>
                         <RadioButton x:Name="SaveNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H16 L21,8 V19 A2,2 0 0 1 19,21 Z M17,21 V13 H7 V21 M7,3 V8 H15"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="M19,21 H5 A2,2 0 0 1 3,19 V5 A2,2 0 0 1 5,3 H16 L21,8 V19 A2,2 0 0 1 19,21 Z M17,21 V13 H7 V21 M7,3 V8 H15"
                                       Width="14" Height="14" Stretch="Uniform" Stroke="#38BDF8" StrokeThickness="1.9" Fill="Transparent" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Saves" VerticalAlignment="Center"/>
-                            </StackPanel>
+                                <TextBlock Grid.Column="1" Text="Shared Save Vault" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Text="Ctrl+4" FontSize="9.5" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </Grid>
                         </RadioButton>
                         <RadioButton x:Name="ModsNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M21,16 V8 A2,2 0 0 0 20,6.27 L13,2.27 A2,2 0 0 0 11,2.27 L4,6.27 A2,2 0 0 0 3,8 V16 A2,2 0 0 0 4,17.73 L11,21.73 A2,2 0 0 0 13,21.73 L20,17.73 A2,2 0 0 0 21,16 Z"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="M21,16 V8 A2,2 0 0 0 20,6.27 L13,2.27 A2,2 0 0 0 11,2.27 L4,6.27 A2,2 0 0 0 3,8 V16 A2,2 0 0 0 4,17.73 L11,21.73 A2,2 0 0 0 13,21.73 L20,17.73 A2,2 0 0 0 21,16 Z"
                                       Width="14" Height="14" Stretch="Uniform" Stroke="#94A3B8" StrokeThickness="1.9" Fill="Transparent" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Mods" VerticalAlignment="Center"/>
-                            </StackPanel>
+                                <TextBlock Grid.Column="1" Text="Mods &amp; Scanner DLL" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Text="Ctrl+5" FontSize="9.5" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </Grid>
                         </RadioButton>
                         <RadioButton x:Name="InspectorNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z M9,12 L11,14 L15,10"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="M12,22 C12,22 20,18 20,12 V5 L12,2 L4,5 V12 C4,18 12,22 12,22 Z M9,12 L11,14 L15,10"
                                       Width="14" Height="14" Stretch="Uniform" Stroke="#F59E0B" StrokeThickness="2" Fill="Transparent" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Segurança &amp; Inspeção" VerticalAlignment="Center"/>
-                            </StackPanel>
+                                <TextBlock Grid.Column="1" Text="Inspetor de Segurança" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Text="Ctrl+6" FontSize="9.5" Foreground="#64748B" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </Grid>
                         </RadioButton>
                         <RadioButton x:Name="SettingsNavButton" GroupName="Nav" Style="{StaticResource NavRadioStyle}" Checked="Nav_Checked">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M12,15 A3,3 0 1 0 12,9 A3,3 0 1 0 12,15 Z M19.4,15 A1.65,1.65 0 0 0 19.73,16.82 L19.79,16.88 A2,2 0 1 1 16.96,19.71 L16.9,19.65 A1.65,1.65 0 0 0 15.08,19.32"
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Path Grid.Column="0" Data="M12,15 A3,3 0 1 0 12,9 A3,3 0 1 0 12,15 Z M19.4,15 A1.65,1.65 0 0 0 19.73,16.82 L19.79,16.88 A2,2 0 1 1 16.96,19.71 L16.9,19.65 A1.65,1.65 0 0 0 15.08,19.32"
                                       Width="14" Height="14" Stretch="Uniform" Stroke="#94A3B8" StrokeThickness="1.9" Fill="Transparent" Margin="0,0,9,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Configurações" VerticalAlignment="Center"/>
-                                <Ellipse x:Name="SettingsUpdateDot" Width="8" Height="8" Fill="#D97706"
-                                         Margin="8,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
-                            </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Configurações" VerticalAlignment="Center"/>
+                                    <Ellipse x:Name="SettingsUpdateDot" Width="8" Height="8" Fill="#D97706"
+                                             Margin="7,1,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Grid>
                         </RadioButton>
                     </StackPanel>
 
-                    <!-- Footer: Offline Hardened + Strict EN / PT-BR Selector -->
+                    <!-- Footer: Profile Chip + Shortcuts + Offline Hardened + Strict EN / PT-BR Selector -->
                     <StackPanel Grid.Row="5">
-                        <Border Height="1" Background="#243044" Margin="2,0,2,8"/>
+                        <Border Height="1" Background="#243044" Margin="2,0,2,6"/>
+                        <Grid Margin="2,0,2,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Style="{StaticResource SecondaryButton}" Padding="8,4" Margin="0,0,6,0"
+                                    HorizontalContentAlignment="Left"
+                                    ToolTip="Identidade na Comunidade (clique para configurar)"
+                                    Click="SidebarIdentity_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="#38BDF8" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="SidebarIdentityText" Text="Anônimo" FontSize="10.5" FontWeight="SemiBold"
+                                               Foreground="#7DD3FC" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Atalhos (?)" FontSize="10.5" Padding="9,4"
+                                    ToolTip="Ver todos os atalhos do Launcher e controles do jogo (F1)"
+                                    Click="OpenKeybinds_Click"/>
+                        </Grid>
                         <Grid Margin="2,0,2,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1393,6 +1477,9 @@
                                         <Border Background="#22F59E0B" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="10,0,6,0" VerticalAlignment="Center">
                                             <TextBlock Text="DESTAQUE" FontSize="9.5" FontWeight="Bold" Foreground="#FDE047"/>
                                         </Border>
+                                        <Border x:Name="HomeLarpStarBadge" Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="6" Padding="7,1.5" Margin="0,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="HomeLarpStarText" Text="★ —" FontSize="10" FontWeight="Bold" Foreground="#FDE047"/>
+                                        </Border>
                                         <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="0,0,4,0" VerticalAlignment="Center">
                                             <TextBlock Text="NV" FontSize="9.5" FontWeight="Bold" Foreground="#4ADE80"/>
                                         </Border>
@@ -1410,6 +1497,7 @@
                                         <Button Style="{StaticResource HoneyPrimaryButton}" Content="Jogar Series S" Padding="14,9" Click="HomePlayCnfS_Click"/>
                                     </WrapPanel>
                                     <WrapPanel HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Presets de FPS" Padding="12,6" Margin="0,0,8,0" Click="HomeLarpPresets_Click"/>
                                         <Button Style="{StaticResource SecondaryButton}" Content="Ajustes &amp; Compilar" Padding="12,6" Margin="0,0,8,0" Click="OpenCnfNav_Click"/>
                                         <Button Style="{StaticResource SecondaryButton}" Content="Git" Padding="12,6" ToolTip="Abrir BeCoR3/HiveQueen-Larp" Click="HiveQueenLarpGit_Click"/>
                                     </WrapPanel>
@@ -1440,8 +1528,11 @@
                                         <TextBlock Text="Darner (TrustNo1 · Base Nova)"
                                                    FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
                                                    FontSize="20" FontWeight="Bold" Foreground="#E0F2FE" VerticalAlignment="Center"/>
-                                        <Border Background="#2638BDF8" BorderBrush="#7DD3FC" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <Border Background="#2638BDF8" BorderBrush="#7DD3FC" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="10,0,6,0" VerticalAlignment="Center">
                                             <TextBlock Text="AUDITADO · SEM DLLs FECHADAS" FontSize="9.5" FontWeight="Bold" Foreground="#E0F2FE"/>
+                                        </Border>
+                                        <Border x:Name="HomeDarnerStarBadge" Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="6" Padding="7,1.5" VerticalAlignment="Center">
+                                            <TextBlock x:Name="HomeDarnerStarText" Text="★ —" FontSize="10" FontWeight="Bold" Foreground="#FDE047"/>
                                         </Border>
                                     </StackPanel>
                                     <TextBlock Text="Nova base TrustNo1 (v2026.12.10.05) com camadas Hive Queen: DARNER_UPDATE_CHECK=0, remoção automática do .bat do Defender, SHA-256 pinning, 1440p nativo, preload inteligente e Shared Save Vault."
@@ -1454,6 +1545,7 @@
                                         <Button Style="{StaticResource HoneyPrimaryButton}" Content="Jogar Series S" Padding="14,9" Click="HomePlayDarnerS_Click"/>
                                     </WrapPanel>
                                     <WrapPanel HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Presets de FPS" Padding="12,6" Margin="0,0,8,0" Click="HomeDarnerPresets_Click"/>
                                         <Button Style="{StaticResource SecondaryButton}" Content="Ajustes &amp; Compilar" Padding="12,6" Margin="0,0,8,0" Click="OpenDarnerNav_Click"/>
                                         <Button Style="{StaticResource SecondaryButton}" Content="Git" Padding="12,6" ToolTip="Abrir TrustNo1/Darner" Click="DarnerFeaturedGit_Click"/>
                                     </WrapPanel>
@@ -1517,23 +1609,30 @@
                                             <TextBlock Grid.Row="2" Text="{Binding Entry.Summary}" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
                                             <Grid Grid.Row="3">
                                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="0,0,4,0"
-                                                            Visibility="{Binding Entry.SupportsNvidia, Converter={StaticResource BoolToVis}}">
-                                                        <TextBlock Text="NV" FontSize="9" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                    <Border Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="5" Padding="5,1" Margin="0,0,4,0">
+                                                        <TextBlock Text="{Binding StarPillLabel}" FontSize="9" FontWeight="Bold" Foreground="#FDE047"/>
                                                     </Border>
-                                                    <Border Background="#22DC2626" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="4" Padding="5,1"
+                                                    <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="4.5,1" Margin="0,0,3,0"
+                                                            Visibility="{Binding Entry.SupportsNvidia, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="NV" FontSize="8.5" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                    </Border>
+                                                    <Border Background="#22DC2626" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="4" Padding="4.5,1"
                                                             Visibility="{Binding Entry.SupportsAmd, Converter={StaticResource BoolToVis}}">
-                                                        <TextBlock Text="AMD" FontSize="9" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                                        <TextBlock Text="AMD" FontSize="8.5" FontWeight="Bold" Foreground="#FCA5A5"/>
                                                     </Border>
                                                 </StackPanel>
-                                                <Button HorizontalAlignment="Right" Style="{StaticResource CompactIconButton}"
-                                                        Tag="{Binding Entry}" IsEnabled="{Binding Entry.HasGitUrl}"
-                                                        ToolTip="{Binding GitTooltip}" Click="PortWatchItemGit_Click">
-                                                    <Path Data="M6,3 A2,2 0 1 0 6,7 A2,2 0 1 0 6,3 M18,5 A2,2 0 1 0 18,9 A2,2 0 1 0 18,5 M6,17 A2,2 0 1 0 6,21 A2,2 0 1 0 6,17 M6,7 V17 M18,9 C18,13 6,12 6,17"
-                                                          Width="11" Height="11" Stretch="Uniform"
-                                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                                          StrokeThickness="1.8" Fill="Transparent"/>
-                                                </Button>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <Button Style="{StaticResource SecondaryButton}" Content="Presets de FPS" FontSize="9.5" Padding="7,2.5" Margin="0,0,5,0"
+                                                            Tag="{Binding Entry}" Click="HomePortWatchPresets_Click"/>
+                                                    <Button Style="{StaticResource CompactIconButton}"
+                                                            Tag="{Binding Entry}" IsEnabled="{Binding Entry.HasGitUrl}"
+                                                            ToolTip="{Binding GitTooltip}" Click="PortWatchItemGit_Click">
+                                                        <Path Data="M6,3 A2,2 0 1 0 6,7 A2,2 0 1 0 6,3 M18,5 A2,2 0 1 0 18,9 A2,2 0 1 0 18,5 M6,17 A2,2 0 1 0 6,21 A2,2 0 1 0 6,17 M6,7 V17 M18,9 C18,13 6,12 6,17"
+                                                              Width="11" Height="11" Stretch="Uniform"
+                                                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                              StrokeThickness="1.8" Fill="Transparent"/>
+                                                    </Button>
+                                                </StackPanel>
                                             </Grid>
                                         </Grid>
                                     </Border>
@@ -1558,6 +1657,237 @@
                                     <Button Style="{StaticResource HoneyPrimaryButton}" Content="Inspeção &amp; Mudanças" Padding="12,7" Click="OpenInspector_Click"/>
                                 </WrapPanel>
                             </Grid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- VIEW: COMMUNITY & HARDWARE PRESETS -->
+                <ScrollViewer x:Name="CommunityView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,4,14">
+                        <!-- Hero & My Rig Matcher Bar -->
+                        <Border Background="#DF101624" BorderBrush="#4438BDF8" BorderThickness="1.4" CornerRadius="16" Padding="20,16" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                        <WrapPanel VerticalAlignment="Center" Margin="0,0,0,4">
+                                            <TextBlock Text="Comunidade, Avaliações &amp; Presets de Hardware"
+                                                       FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                       FontSize="22" FontWeight="Bold" Foreground="{StaticResource MetallicGoldTextBrush}" Margin="0,0,10,0"/>
+                                            <Border Background="#1A38BDF8" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="6" Padding="8,2" VerticalAlignment="Center">
+                                                <TextBlock Text="100% OFFLINE-FIRST · $0 GITHUB" FontSize="9.5" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                            </Border>
+                                        </WrapPanel>
+                                        <TextBlock Text="Presets reais de FPS + INI validados pela comunidade (GitHub JSON sem custo e sem telemetria automática). O detector de hardware só lê CPU/GPU/RAM se você clicar."
+                                                   FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="CommunitySyncStatusText" Text="" FontFamily="Consolas" FontSize="11" Foreground="#7DD3FC" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <Button x:Name="CommunitySubmitOpenButton" Style="{StaticResource HoneyPlayButton}"
+                                                Content="+ Avaliar Build / Enviar Meu Preset" Padding="15,9" Margin="0,0,8,6"
+                                                Click="CommunityOpenSubmit_Click"/>
+                                        <Button x:Name="CommunityDetectRigButton" Style="{StaticResource HoneyPrimaryButton}"
+                                                Content="Detectar Meu Hardware (Opcional)" Padding="13,9" Margin="0,0,8,6"
+                                                Click="CommunityDetectHardware_Click"/>
+                                        <Button x:Name="CommunityImportPresetButton" Style="{StaticResource SecondaryButton}"
+                                                Content="Importar .hqpreset" Padding="12,9" Margin="0,0,8,6"
+                                                Click="CommunityImportPreset_Click"/>
+                                        <Button x:Name="CommunitySyncGitHubButton" Style="{StaticResource SecondaryButton}"
+                                                Content="Sincronizar GitHub (F5)" Padding="12,9" Margin="0,0,0,6"
+                                                Click="CommunitySyncGitHub_Click"/>
+                                    </WrapPanel>
+                                </Grid>
+
+                                <!-- Detected Rig Editable Banner (Shown only after opt-in detection) -->
+                                <Border x:Name="CommunityRigBanner" Visibility="Collapsed"
+                                        Background="#131B2B" BorderBrush="#38BDF8" BorderThickness="1.2" CornerRadius="11" Padding="14,10" Margin="0,12,0,0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Background="#2238BDF8" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="5" Padding="6,1.5" Margin="0,0,8,0">
+                                                    <TextBlock Text="MEU PC (EDITÁVEL)" FontSize="9.5" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                                </Border>
+                                                <TextBlock Text="Usado apenas localmente para calcular compatibilidade % dos presets." FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <CheckBox x:Name="CommunityMatchMyPcToggle" Grid.Column="1" Content="Filtrar pelo Meu PC" FontSize="12" FontWeight="SemiBold"
+                                                      Margin="0,0,12,0" VerticalAlignment="Center"
+                                                      Checked="CommunityFilter_Changed" Unchecked="CommunityFilter_Changed"/>
+                                            <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="Limpar" Padding="10,4" FontSize="11"
+                                                    Click="CommunityClearRig_Click"/>
+                                        </Grid>
+                                        <WrapPanel Grid.Row="1">
+                                            <StackPanel Margin="0,0,10,4" Width="220">
+                                                <TextBlock Text="CPU" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                                                <TextBox x:Name="CommunityRigCpuBox" Style="{StaticResource ModernTextBox}" FontSize="11.5" Padding="8,5" LostFocus="CommunityRigField_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,10,4" Width="240">
+                                                <TextBlock Text="GPU" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                                                <TextBox x:Name="CommunityRigGpuBox" Style="{StaticResource ModernTextBox}" FontSize="11.5" Padding="8,5" LostFocus="CommunityRigField_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,10,4" Width="110">
+                                                <TextBlock Text="Vendor" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                                                <ComboBox x:Name="CommunityRigVendorBox" Style="{StaticResource ModernComboBox}" FontSize="11.5" SelectionChanged="CommunityRigVendor_Changed">
+                                                    <ComboBoxItem Tag="NVIDIA" Content="NVIDIA"/>
+                                                    <ComboBoxItem Tag="AMD" Content="AMD"/>
+                                                    <ComboBoxItem Tag="Intel" Content="Intel"/>
+                                                    <ComboBoxItem Tag="Unknown" Content="Outro"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,10,4" Width="90">
+                                                <TextBlock Text="VRAM (GB)" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                                                <TextBox x:Name="CommunityRigVramBox" Style="{StaticResource ModernTextBox}" FontSize="11.5" Padding="8,5" LostFocus="CommunityRigField_Changed"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,0,4" Width="90">
+                                                <TextBlock Text="RAM (GB)" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                                                <TextBox x:Name="CommunityRigRamBox" Style="{StaticResource ModernTextBox}" FontSize="11.5" Padding="8,5" LostFocus="CommunityRigField_Changed"/>
+                                            </StackPanel>
+                                        </WrapPanel>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Filter Bar -->
+                        <Border Background="#D8121826" BorderBrush="#2E3B52" BorderThickness="1.2" CornerRadius="14" Padding="14,12" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid Grid.Column="0" Margin="0,0,10,0">
+                                        <TextBox x:Name="CommunitySearchBox" Style="{StaticResource ModernTextBox}"
+                                                 TextChanged="CommunitySearchBox_TextChanged"/>
+                                        <TextBlock x:Name="CommunitySearchPlaceholder"
+                                                   Text="Buscar GPU (ex: RTX 5060), CPU (ex: 7950X3D), @usuário ou notas..."
+                                                   FontSize="12" Foreground="#64748B" IsHitTestVisible="False"
+                                                   VerticalAlignment="Center" Margin="14,0,0,0"/>
+                                    </Grid>
+                                    <TextBlock x:Name="CommunityResultCountText" Grid.Column="1" Text=""
+                                               FontSize="11.5" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center"/>
+                                </Grid>
+                                <WrapPanel>
+                                    <ComboBox x:Name="CommunityPortFilterBox" Style="{StaticResource ModernComboBox}" Width="185" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                        <ComboBoxItem Tag="all" Content="Todas as Builds"/>
+                                        <ComboBoxItem Tag="hivequeen-larp" Content="HiveQueen-Larp"/>
+                                        <ComboBoxItem Tag="darner" Content="Darner (TrustNo1)"/>
+                                        <ComboBoxItem Tag="larp-original" Content="LarpCity (larp)"/>
+                                    </ComboBox>
+                                    <ComboBox x:Name="CommunityConsoleFilterBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                        <ComboBoxItem Tag="all" Content="Todos os Consoles"/>
+                                        <ComboBoxItem Tag="series-x" Content="Xbox Series X"/>
+                                        <ComboBoxItem Tag="series-s" Content="Xbox Series S"/>
+                                    </ComboBox>
+                                    <ComboBox x:Name="CommunityResFilterBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                        <ComboBoxItem Tag="all" Content="Todas Resoluções"/>
+                                        <ComboBoxItem Tag="3840x2160" Content="3840x2160 (4K)"/>
+                                        <ComboBoxItem Tag="2560x1440" Content="2560x1440 (1440p)"/>
+                                        <ComboBoxItem Tag="1920x1080" Content="1920x1080 (1080p)"/>
+                                        <ComboBoxItem Tag="1664x936" Content="1664x936 (936p)"/>
+                                        <ComboBoxItem Tag="1280x720" Content="1280x720 (720p)"/>
+                                    </ComboBox>
+                                    <ComboBox x:Name="CommunityGpuFilterBox" Style="{StaticResource ModernComboBox}" Width="140" Margin="0,0,8,4" SelectionChanged="CommunityFilter_Changed">
+                                        <ComboBoxItem Tag="all" Content="Todas as GPUs"/>
+                                        <ComboBoxItem Tag="NVIDIA" Content="NVIDIA"/>
+                                        <ComboBoxItem Tag="AMD" Content="AMD"/>
+                                        <ComboBoxItem Tag="Intel" Content="Intel"/>
+                                    </ComboBox>
+                                    <ComboBox x:Name="CommunitySortBox" Style="{StaticResource ModernComboBox}" Width="210" Margin="0,0,0,4" SelectionChanged="CommunityFilter_Changed">
+                                        <ComboBoxItem Tag="stars" Content="Ordenar: Melhor Avaliados (★)"/>
+                                        <ComboBoxItem Tag="used" Content="Ordenar: Mais Usados"/>
+                                        <ComboBoxItem Tag="fps" Content="Ordenar: Maior FPS"/>
+                                        <ComboBoxItem Tag="match" Content="Ordenar: Compatível com Meu PC"/>
+                                    </ComboBox>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Presets Cards List -->
+                        <ItemsControl x:Name="CommunityPresetsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#DF121826" BorderBrush="#33F59E0B" BorderThickness="1.3" CornerRadius="14" Padding="16,13" Margin="0,0,0,10" Effect="{StaticResource CardShadow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                                <WrapPanel Margin="0,0,0,5" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding HardwareHeadline}"
+                                                               FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                               FontSize="16" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center" Margin="0,0,10,2"/>
+                                                    <Border Background="#22F59E0B" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="0,0,6,2" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding PortDisplayName}" FontSize="10" FontWeight="Bold" Foreground="#FDE047"/>
+                                                    </Border>
+                                                    <Border Background="#1A38BDF8" BorderBrush="#0284C7" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="0,0,6,2" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding ConsoleBadge}" FontSize="10" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                                    </Border>
+                                                    <Border Background="#1A16A34A" BorderBrush="#16A34A" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="0,0,6,2" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Resolution}" FontSize="10" FontWeight="SemiBold" Foreground="#4ADE80"/>
+                                                    </Border>
+                                                    <Border Background="#2238BDF8" BorderBrush="#38BDF8" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="0,0,6,2" VerticalAlignment="Center"
+                                                            Visibility="{Binding HasSimilarityBadge, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="{Binding SimilarityBadgeText}" FontSize="10" FontWeight="Bold" Foreground="#E0F2FE"/>
+                                                    </Border>
+                                                    <Border Background="#1F16A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="5" Padding="6,1.5" Margin="0,0,6,2" VerticalAlignment="Center"
+                                                            Visibility="{Binding IsVerifiedBaseline, Converter={StaticResource BoolToVis}}">
+                                                        <TextBlock Text="VERIFICADO" FontSize="9" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                    </Border>
+                                                </WrapPanel>
+
+                                                <WrapPanel Margin="0,0,0,6" VerticalAlignment="Center">
+                                                    <Border Background="#182234" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="8,2.5" Margin="0,0,6,2">
+                                                        <TextBlock Text="{Binding FpsBadgeNative}" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="#E2E8F0"/>
+                                                    </Border>
+                                                    <Border Background="#14291E" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="6" Padding="8,2.5" Margin="0,0,8,2">
+                                                        <TextBlock Text="{Binding FpsBadgeUpscaled}" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                    </Border>
+                                                    <Border Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="6" Padding="8,2" Margin="0,0,6,2">
+                                                        <TextBlock Text="{Binding StarDisplay}" FontSize="10.5" FontWeight="Bold" Foreground="#FDE047"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding UsedDisplay}" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,10,2"/>
+                                                    <TextBlock Text="{Binding CreatorBadge}" FontSize="11" FontWeight="Bold" Foreground="{Binding CreatorForeground}" VerticalAlignment="Center" Margin="0,0,0,2"/>
+                                                </WrapPanel>
+
+                                                <TextBlock Text="{Binding SpecsSubline}" FontFamily="Consolas" FontSize="11" Foreground="#CBD5E1" Margin="0,0,0,3"/>
+                                                <TextBlock Text="{Binding Notes}" FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="175">
+                                                <Button Style="{StaticResource HoneyPlayButton}" Content="Aplicar Preset na Build" Padding="13,8" Margin="0,0,0,6"
+                                                        Tag="{Binding Entry}" Click="CommunityApplyPreset_Click"/>
+                                                <Button Style="{StaticResource SecondaryButton}" Content="Inspecionar INI" Padding="11,6" Margin="0,0,0,6"
+                                                        Tag="{Binding Entry}" Click="CommunityInspectIni_Click"/>
+                                                <Button Style="{StaticResource SecondaryButton}" Content="Exportar .hqpreset" Padding="11,6"
+                                                        Tag="{Binding Entry}" Click="CommunityExportPreset_Click"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Empty State -->
+                        <Border x:Name="CommunityEmptyState" Visibility="Collapsed"
+                                Background="#D8121826" BorderBrush="#2E3B52" BorderThickness="1.2" CornerRadius="14" Padding="24,20" HorizontalAlignment="Stretch">
+                            <StackPanel HorizontalAlignment="Center">
+                                <TextBlock Text="Nenhum preset encontrado para estes filtros." FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Limpe os filtros ou seja o primeiro a enviar uma configuração para este hardware!" FontSize="12" Foreground="#94A3B8" Margin="0,4,0,12" HorizontalAlignment="Center"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="Limpar Filtros" Padding="14,7" HorizontalAlignment="Center" Click="CommunityResetFilters_Click"/>
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
@@ -1637,6 +1967,56 @@
                                         <Button x:Name="CnfGitSyncButton" Style="{StaticResource SecondaryButton}" Content="Git Sync" Padding="12,9" Margin="0,0,8,4" Click="CnfGitSync_Click"/>
                                         <Button x:Name="CnfSanitizeButton" Style="{StaticResource DangerButton}" Content="Sanitizar Build" Padding="12,9" Margin="0,0,0,4" ToolTip="Remove toda a cadeia de arquivos do HiveQueen-Larp (instalação, código-fonte, CargoTarget e manifesto SHA-256). Preserva SharedSaves e a pasta do jogo." Click="CnfSanitizeBuild_Click"/>
                                     </WrapPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Compact 5-Star Rating & In-Game FPS / Config Strip -->
+                            <Border x:Name="CnfRatingCard" Background="#D8121826" BorderBrush="#33F59E0B" BorderThickness="1.2" CornerRadius="14" Padding="16,12" Margin="0,0,0,10" Effect="{StaticResource CardShadow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">
+                                            <TextBlock x:Name="CnfRatingScoreText" Text="★ —" FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                       FontSize="17" FontWeight="Bold" Foreground="#FDE047" VerticalAlignment="Center" Margin="0,0,12,2"/>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,5,2">
+                                                <TextBlock x:Name="CnfRatingFpsText" Text="FPS: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                            </Border>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,5,2">
+                                                <TextBlock x:Name="CnfRatingStabText" Text="Estabilidade: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#4ADE80"/>
+                                            </Border>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,5,2">
+                                                <TextBlock x:Name="CnfRatingVisText" Text="Visual: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#FBBF24"/>
+                                            </Border>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,0,2">
+                                                <TextBlock x:Name="CnfRatingInputText" Text="Input: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                            </Border>
+                                        </WrapPanel>
+                                        <WrapPanel>
+                                            <Button Style="{StaticResource HoneyPrimaryButton}" Content="★ Avaliar Build" Padding="11,5" FontSize="11.5" Margin="0,0,6,4" Click="CnfRateBuild_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Ver Presets de Hardware" Padding="11,5" FontSize="11.5" Margin="0,0,6,4" Click="HomeLarpPresets_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Compartilhar Minha Config" Padding="11,5" FontSize="11.5" Margin="0,0,0,4" Click="CnfShareConfig_Click"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="280">
+                                        <TextBlock x:Name="CnfInGameHintText" Text="F9: FPS/VRAM · F10: Menu Gráfico" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,4"/>
+                                        <CheckBox x:Name="CnfFpsOverlayCheckBox" Content="Ativar Contador de FPS no Jogo" FontSize="11.5" Margin="0,0,0,5"
+                                                  Checked="CnfFpsOverlay_Changed" Unchecked="CnfFpsOverlay_Changed"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="CnfIniStatusText" Grid.Column="0" Text="" FontFamily="Consolas" FontSize="10.5" Foreground="#94A3B8"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Editar / Exportar Config" Padding="10,4" FontSize="11"
+                                                    Click="CnfEditExportConfig_Click"/>
+                                        </Grid>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
 
@@ -1741,7 +2121,7 @@
 
                             <!-- Collapsible: In-Game Settings (F10) -->
                             <Border Background="#D8121826" BorderBrush="#33F59E0B" BorderThickness="1.2" CornerRadius="14" Padding="16,12" Margin="0,0,0,10" Effect="{StaticResource CardShadow}">
-                                <Expander Style="{StaticResource CardExpanderStyle}" IsExpanded="False">
+                                <Expander x:Name="CnfSettingsExpander" Style="{StaticResource CardExpanderStyle}" IsExpanded="False">
                                     <Expander.Header>
                                         <StackPanel>
                                             <TextBlock Text="Configurações do Jogo (Menu F10 · settings.ini)" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC"/>
@@ -1920,6 +2300,56 @@
                                         <Button x:Name="PwSyncSaveButton" Style="{StaticResource SecondaryButton}" Content="Sincronizar Saves" Padding="12,9" Margin="0,0,8,4" Click="PwSyncSaves_Click"/>
                                         <Button x:Name="PwSanitizeButton" Style="{StaticResource DangerButton}" Content="Sanitizar Build" Padding="12,9" Margin="0,0,0,4" ToolTip="Exclui toda a cadeia de arquivos desta build em todos os locais (instalação, código-fonte, CargoTarget e manifesto SHA-256). Preserva SharedSaves e a pasta do jogo." Click="PwSanitizeBuild_Click"/>
                                     </WrapPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Compact 5-Star Rating & In-Game FPS / Config Strip (Hidden for Quarantined Ports) -->
+                            <Border x:Name="PwRatingCard" Background="#D8121826" BorderBrush="#3338BDF8" BorderThickness="1.2" CornerRadius="14" Padding="16,12" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <WrapPanel VerticalAlignment="Center" Margin="0,0,0,6">
+                                            <TextBlock x:Name="PwRatingScoreText" Text="★ —" FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                       FontSize="17" FontWeight="Bold" Foreground="#FDE047" VerticalAlignment="Center" Margin="0,0,12,2"/>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,5,2">
+                                                <TextBlock x:Name="PwRatingFpsText" Text="FPS: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#7DD3FC"/>
+                                            </Border>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,5,2">
+                                                <TextBlock x:Name="PwRatingStabText" Text="Estabilidade: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#4ADE80"/>
+                                            </Border>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,5,2">
+                                                <TextBlock x:Name="PwRatingVisText" Text="Visual: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#FBBF24"/>
+                                            </Border>
+                                            <Border Background="#182234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,0,2">
+                                                <TextBlock x:Name="PwRatingInputText" Text="Input: —" FontSize="10.5" FontWeight="SemiBold" Foreground="#E2E8F0"/>
+                                            </Border>
+                                        </WrapPanel>
+                                        <WrapPanel>
+                                            <Button Style="{StaticResource HoneyPrimaryButton}" Content="★ Avaliar Build" Padding="11,5" FontSize="11.5" Margin="0,0,6,4" Click="PwRateBuild_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Ver Presets de Hardware" Padding="11,5" FontSize="11.5" Margin="0,0,6,4" Click="PwViewPresets_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Compartilhar Minha Config" Padding="11,5" FontSize="11.5" Margin="0,0,0,4" Click="PwShareConfig_Click"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="280">
+                                        <TextBlock x:Name="PwInGameHintText" Text="F9: FPS/VRAM · F10: Menu Gráfico" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,4"/>
+                                        <CheckBox x:Name="PwFpsOverlayCheckBox" Content="Ativar Contador de FPS no Jogo" FontSize="11.5" Margin="0,0,0,5"
+                                                  Checked="PwFpsOverlay_Changed" Unchecked="PwFpsOverlay_Changed"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="PwIniStatusText" Grid.Column="0" Text="" FontFamily="Consolas" FontSize="10.5" Foreground="#94A3B8"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                            <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Editar / Exportar Config" Padding="10,4" FontSize="11"
+                                                    Click="PwEditExportConfig_Click"/>
+                                        </Grid>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
 
@@ -2337,6 +2767,30 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Interface, Animations & Community Identity -->
+                        <Border Background="#D8121826" BorderBrush="#3338BDF8" BorderThickness="1.2" CornerRadius="14" Padding="16,13" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                            <StackPanel>
+                                <TextBlock Text="INTERFACE, ANIMAÇÕES &amp; IDENTIDADE NA COMUNIDADE" Style="{StaticResource FieldLabel}" Margin="0,0,0,8"/>
+                                <CheckBox x:Name="SettingsAnimationsCheckBox"
+                                          Content="Ativar Animações &amp; Abelha Cyber-Queen (Colmeia Viva)"
+                                          FontSize="12.5" FontWeight="SemiBold" Margin="0,0,0,12"
+                                          Checked="SettingsAnimations_Changed" Unchecked="SettingsAnimations_Changed"/>
+                                <TextBlock Text="Identidade padrão ao enviar avaliações e presets (opcional):" FontSize="11.5" Foreground="#94A3B8" Margin="0,0,0,6"/>
+                                <WrapPanel VerticalAlignment="Center">
+                                    <ComboBox x:Name="SettingsCreatorModeBox" Style="{StaticResource ModernComboBox}" Width="170" Margin="0,0,10,4"
+                                              SelectionChanged="SettingsCreatorIdentity_Changed">
+                                        <ComboBoxItem Tag="anonymous" Content="Anônimo"/>
+                                        <ComboBoxItem Tag="x" Content="@X (Twitter)"/>
+                                        <ComboBoxItem Tag="github" Content="GitHub"/>
+                                    </ComboBox>
+                                    <TextBox x:Name="SettingsCreatorHandleBox" Style="{StaticResource ModernTextBox}" Width="240" Margin="0,0,10,4"
+                                             ToolTip="@usuario (1-24 caracteres alfanuméricos)" LostFocus="SettingsCreatorHandle_LostFocus"/>
+                                    <Button Style="{StaticResource SecondaryButton}" Content="Salvar Identidade" Padding="12,7" Margin="0,0,0,4"
+                                            Click="SettingsSaveIdentity_Click"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Storage & Cache (Collapsible) -->
                         <Border Background="#D8121826" BorderBrush="#2E3B52" BorderThickness="1.2" CornerRadius="14" Padding="16,12" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
                             <Expander x:Name="StorageExpander" Style="{StaticResource CardExpanderStyle}" IsExpanded="False">
@@ -2372,68 +2826,264 @@
                 </ScrollViewer>
             </Grid>
 
-            <!-- STYLIZED VECTOR CARTOON BEE OVERLAY CANVAS (Pure XAML Vectors, Zero Emojis, Non-Repetitive Living Hive) -->
-            <Canvas x:Name="LivingBeeCanvas" Grid.ColumnSpan="2" IsHitTestVisible="False" Panel.ZIndex="100" ClipToBounds="True">
-                <!-- Soft Golden Dust Trail -->
-                <Ellipse x:Name="BeeDust1" Width="5" Height="5" Fill="#FDE047" Opacity="0" Effect="{StaticResource GoldGlow}"/>
-                <Ellipse x:Name="BeeDust2" Width="4" Height="4" Fill="#38BDF8" Opacity="0"/>
-                <Ellipse x:Name="BeeDust3" Width="3.5" Height="3.5" Fill="#FBBF24" Opacity="0"/>
+            <!-- IN-APP COMMUNITY RATING & HARDWARE PRESET SUBMISSION MODAL -->
+            <Grid x:Name="CommunitySubmitModal" Grid.ColumnSpan="2" Panel.ZIndex="90" Visibility="Collapsed" Background="#CC05080F">
+                <Border Background="#F2101624" BorderBrush="#F59E0B" BorderThickness="1.5" CornerRadius="16"
+                        MaxWidth="760" MaxHeight="760" Margin="28" Padding="20,16"
+                        VerticalAlignment="Center" HorizontalAlignment="Center" Effect="{StaticResource CardShadow}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                <!-- Stylized Cute Vector Cartoon Bee -->
-                <Canvas x:Name="LivingBee" Width="42" Height="32" Opacity="0" RenderTransformOrigin="0.5,0.5">
-                    <Canvas.RenderTransform>
-                        <TransformGroup>
-                            <ScaleTransform x:Name="BeeScale" ScaleX="1" ScaleY="1"/>
-                            <RotateTransform x:Name="BeeRotate" Angle="0"/>
-                            <TranslateTransform x:Name="BeeMove" X="300" Y="80"/>
-                        </TransformGroup>
-                    </Canvas.RenderTransform>
+                        <!-- Modal Header -->
+                        <Grid Grid.Row="0" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Avaliar Build &amp; Enviar Preset da Comunidade"
+                                           FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                           FontSize="19" FontWeight="Bold" Foreground="{StaticResource MetallicGoldTextBrush}"/>
+                                <TextBlock Text="Sua avaliação é salva localmente imediatamente e pode ser enviada para o repositório GitHub da comunidade ($0)."
+                                           FontSize="11.5" Foreground="#94A3B8"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Style="{StaticResource CompactIconButton}" Width="28" Height="28"
+                                    Click="CommunityModalClose_Click" ToolTip="Fechar">
+                                <Path Data="M0,0 L9,9 M9,0 L0,9" Stroke="#E2E8F0" StrokeThickness="1.6" Width="10" Height="10"/>
+                            </Button>
+                        </Grid>
 
-                    <!-- Back Iridescent Wing -->
-                    <Ellipse x:Name="BeeWingBack" Width="13" Height="9" Canvas.Left="12" Canvas.Top="1"
-                             Fill="#88E0F2FE" Stroke="#38BDF8" StrokeThickness="1" RenderTransformOrigin="0.5,1">
-                        <Ellipse.RenderTransform>
-                            <RotateTransform x:Name="BeeWingBackAngle" Angle="-22"/>
-                        </Ellipse.RenderTransform>
-                    </Ellipse>
+                        <!-- Modal Scroll Body -->
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                            <StackPanel>
+                                <!-- Build Selector & Live Score -->
+                                <Border Background="#141C2B" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock Text="BUILD AVALIADA" Style="{StaticResource FieldLabel}"/>
+                                            <ComboBox x:Name="SubmitPortBox" Style="{StaticResource ModernComboBox}" SelectionChanged="SubmitPortBox_SelectionChanged"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1.2" CornerRadius="10" Padding="14,8" VerticalAlignment="Center">
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <TextBlock Text="NOTA PONDERADA" FontSize="9" FontWeight="Bold" Foreground="#FDE68A" HorizontalAlignment="Center"/>
+                                                <TextBlock x:Name="SubmitWeightedScoreText" Text="★ 5.00 / 5.0" FontSize="17" FontWeight="Bold" Foreground="#FEF08A" HorizontalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Border>
 
-                    <!-- Front Iridescent Wing -->
-                    <Ellipse x:Name="BeeWingFront" Width="14" Height="10" Canvas.Left="17" Canvas.Top="2"
-                             Fill="#BBF0F9FF" Stroke="#7DD3FC" StrokeThickness="1" RenderTransformOrigin="0.3,1">
-                        <Ellipse.RenderTransform>
-                            <RotateTransform x:Name="BeeWingFrontAngle" Angle="16"/>
-                        </Ellipse.RenderTransform>
-                    </Ellipse>
+                                <!-- 4 Interactive 1..5 Star Criteria -->
+                                <Border Background="#141C2B" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="AVALIAÇÃO POR CATEGORIA (1 A 5 ESTRELAS)" Style="{StaticResource FieldLabel}" Margin="0,0,0,8"/>
+                                        <UniformGrid Columns="2" Margin="0,0,0,8">
+                                            <!-- FPS -->
+                                            <StackPanel Margin="0,0,12,8">
+                                                <TextBlock Text="Desempenho / FPS (30%)" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,0,0,4"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button x:Name="StarFps1" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="fps:1" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarFps2" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="fps:2" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarFps3" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="fps:3" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarFps4" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="fps:4" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarFps5" Content="★" Width="30" Height="28" Style="{StaticResource SecondaryButton}" Padding="0" Tag="fps:5" Click="SubmitStar_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <!-- Stability -->
+                                            <StackPanel Margin="0,0,0,8">
+                                                <TextBlock Text="Estabilidade &amp; Correção de Bugs (30%)" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,0,0,4"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button x:Name="StarStab1" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="stab:1" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarStab2" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="stab:2" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarStab3" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="stab:3" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarStab4" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="stab:4" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarStab5" Content="★" Width="30" Height="28" Style="{StaticResource SecondaryButton}" Padding="0" Tag="stab:5" Click="SubmitStar_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <!-- Visual -->
+                                            <StackPanel Margin="0,0,12,0">
+                                                <TextBlock Text="Qualidade Visual (25%)" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,0,0,4"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button x:Name="StarVis1" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="vis:1" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarVis2" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="vis:2" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarVis3" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="vis:3" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarVis4" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="vis:4" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarVis5" Content="★" Width="30" Height="28" Style="{StaticResource SecondaryButton}" Padding="0" Tag="vis:5" Click="SubmitStar_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <!-- Input -->
+                                            <StackPanel>
+                                                <TextBlock Text="Jogabilidade &amp; Input (15%)" FontSize="11.5" FontWeight="SemiBold" Foreground="#E2E8F0" Margin="0,0,0,4"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Button x:Name="StarInput1" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="input:1" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarInput2" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="input:2" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarInput3" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="input:3" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarInput4" Content="★" Width="30" Height="28" Margin="0,0,4,0" Style="{StaticResource SecondaryButton}" Padding="0" Tag="input:4" Click="SubmitStar_Click"/>
+                                                    <Button x:Name="StarInput5" Content="★" Width="30" Height="28" Style="{StaticResource SecondaryButton}" Padding="0" Tag="input:5" Click="SubmitStar_Click"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </UniformGrid>
+                                        <TextBlock Text="Comentário curto (opcional, máx. 180 caracteres)" Style="{StaticResource FieldLabel}" Margin="0,2,0,3"/>
+                                        <TextBox x:Name="SubmitCommentBox" Style="{StaticResource ModernTextBox}" MaxLength="180"/>
+                                    </StackPanel>
+                                </Border>
 
-                    <!-- Tiny Stinger -->
-                    <Polygon Points="2,18 8,15 8,21" Fill="#1E293B"/>
+                                <!-- Optional Hardware & FPS Preset Section -->
+                                <Border Background="#141C2B" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <CheckBox x:Name="SubmitIncludePresetCheck"
+                                                  Content="Incluir Preset de Hardware, FPS &amp; Config INI junto com a avaliação"
+                                                  FontSize="12" FontWeight="Bold" IsChecked="True" Margin="0,0,0,8"
+                                                  Checked="SubmitIncludePreset_Changed" Unchecked="SubmitIncludePreset_Changed"/>
+                                        <StackPanel x:Name="SubmitPresetFieldsPanel">
+                                            <WrapPanel Margin="0,0,0,8">
+                                                <Button Style="{StaticResource HoneyPrimaryButton}" Content="Preencher Hardware Desta Máquina (Não-Invasivo)"
+                                                        Padding="11,6" FontSize="11.5" Margin="0,0,8,4" Click="SubmitDetectHardware_Click"/>
+                                                <Button Style="{StaticResource SecondaryButton}" Content="Carregar Meu settings.ini Atual da Build"
+                                                        Padding="11,6" FontSize="11.5" Margin="0,0,8,4" Click="SubmitLoadCurrentIni_Click"/>
+                                                <TextBlock x:Name="SubmitIniStatusText" Text="0 chaves INI carregadas"
+                                                           FontFamily="Consolas" FontSize="11" Foreground="#7DD3FC" VerticalAlignment="Center" Margin="0,0,0,4"/>
+                                            </WrapPanel>
 
-                    <!-- Golden Rounded Bee Body -->
-                    <Ellipse Width="26" Height="17" Canvas.Left="7" Canvas.Top="10" Stroke="#FDE68A" StrokeThickness="1.1">
-                        <Ellipse.Fill>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#FEF08A" Offset="0.0"/>
-                                <GradientStop Color="#F59E0B" Offset="0.65"/>
-                                <GradientStop Color="#B45309" Offset="1.0"/>
-                            </LinearGradientBrush>
-                        </Ellipse.Fill>
-                    </Ellipse>
+                                            <TextBlock Text="Título do Preset" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="SubmitTitleBox" Style="{StaticResource ModernTextBox}" Margin="0,0,0,8"/>
 
-                    <!-- Obsidian Stripes -->
-                    <Path Data="M14,11 C13,16 13,21 14,26" Stroke="#0F172A" StrokeThickness="3.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                    <Path Data="M20,10.5 C19,16 19,21 20,26.5" Stroke="#0F172A" StrokeThickness="3.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="130"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="CPU" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitCpuBox" Style="{StaticResource ModernTextBox}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="GPU" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitGpuBox" Style="{StaticResource ModernTextBox}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Vendor GPU" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <ComboBox x:Name="SubmitGpuVendorBox" Style="{StaticResource ModernComboBox}" SelectedIndex="0">
+                                                        <ComboBoxItem Tag="NVIDIA" Content="NVIDIA"/>
+                                                        <ComboBoxItem Tag="AMD" Content="AMD"/>
+                                                        <ComboBoxItem Tag="Intel" Content="Intel"/>
+                                                        <ComboBoxItem Tag="Unknown" Content="Outro"/>
+                                                    </ComboBox>
+                                                </StackPanel>
+                                            </Grid>
 
-                    <!-- Cute Glossy Eye & Cheek -->
-                    <Ellipse Width="4.2" Height="4.2" Canvas.Left="26.5" Canvas.Top="14.5" Fill="#0F172A"/>
-                    <Ellipse Width="1.5" Height="1.5" Canvas.Left="28" Canvas.Top="15.2" Fill="#FFFFFF"/>
-                    <Ellipse Width="3" Height="1.8" Canvas.Left="25.5" Canvas.Top="19.5" Fill="#FB923C" Opacity="0.8"/>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="90"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="150"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="VRAM (GB)" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitVramBox" Style="{StaticResource ModernTextBox}" Text="8"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="RAM (GB)" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitRamBox" Style="{StaticResource ModernTextBox}" Text="32"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Console" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <ComboBox x:Name="SubmitConsoleBox" Style="{StaticResource ModernComboBox}" SelectedIndex="0">
+                                                        <ComboBoxItem Tag="series-x" Content="Xbox Series X"/>
+                                                        <ComboBoxItem Tag="series-s" Content="Xbox Series S"/>
+                                                    </ComboBox>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="6">
+                                                    <TextBlock Text="Resolução" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <ComboBox x:Name="SubmitResolutionBox" Style="{StaticResource ModernComboBox}" SelectedIndex="1">
+                                                        <ComboBoxItem Tag="3840x2160" Content="3840x2160"/>
+                                                        <ComboBoxItem Tag="2560x1440" Content="2560x1440"/>
+                                                        <ComboBoxItem Tag="1920x1080" Content="1920x1080"/>
+                                                        <ComboBoxItem Tag="1664x936" Content="1664x936"/>
+                                                        <ComboBoxItem Tag="1280x720" Content="1280x720"/>
+                                                    </ComboBox>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="8">
+                                                    <TextBlock Text="Upscaler / FG" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitUpscalerBox" Style="{StaticResource ModernTextBox}" Text="DLSS Quality + FG 2x"/>
+                                                </StackPanel>
+                                            </Grid>
 
-                    <!-- Antennae -->
-                    <Path Data="M29,11 C31,7 34,6 36,7" Stroke="#FDE047" StrokeThickness="1.1" Fill="Transparent"/>
-                    <Ellipse Width="2.5" Height="2.5" Canvas.Left="35" Canvas.Top="6" Fill="#38BDF8"/>
-                    <Path Data="M27,10 C28,6 30,5 32,5.5" Stroke="#FDE047" StrokeThickness="1.1" Fill="Transparent"/>
-                </Canvas>
-            </Canvas>
+                                            <Grid Margin="0,0,0,8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="120"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="120"/>
+                                                    <ColumnDefinition Width="10"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="FPS Nativo" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitFpsNativeBox" Style="{StaticResource ModernTextBox}" Text="30"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="FPS Upscaled/FG" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitFpsUpscaledBox" Style="{StaticResource ModernTextBox}" Text="60"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="4">
+                                                    <TextBlock Text="Notas (opcional)" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                    <TextBox x:Name="SubmitNotesBox" Style="{StaticResource ModernTextBox}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Creator Identity -->
+                                <Border Background="#141C2B" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="IDENTIDADE DO CRIADOR" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                                        <WrapPanel VerticalAlignment="Center">
+                                            <ComboBox x:Name="SubmitCreatorModeBox" Style="{StaticResource ModernComboBox}" Width="165" Margin="0,0,10,0"
+                                                      SelectionChanged="SubmitCreatorMode_Changed">
+                                                <ComboBoxItem Tag="anonymous" Content="Anônimo"/>
+                                                <ComboBoxItem Tag="x" Content="@X (Twitter)"/>
+                                                <ComboBoxItem Tag="github" Content="GitHub"/>
+                                            </ComboBox>
+                                            <TextBox x:Name="SubmitCreatorHandleBox" Style="{StaticResource ModernTextBox}" Width="240"
+                                                     ToolTip="@usuario (opcional)"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Modal Footer Actions -->
+                        <WrapPanel Grid.Row="2" HorizontalAlignment="Right" Margin="0,14,0,0">
+                            <Button Style="{StaticResource SecondaryButton}" Content="Cancelar" Padding="14,8" Margin="0,0,8,0"
+                                    Click="CommunityModalClose_Click"/>
+                            <Button Style="{StaticResource HoneyPrimaryButton}" Content="Salvar Apenas Localmente (Offline)" Padding="14,8" Margin="0,0,8,0"
+                                    Click="SubmitSaveOffline_Click"/>
+                            <Button Style="{StaticResource HoneyPlayButton}" Content="Salvar Localmente &amp; Publicar no GitHub" Padding="15,8"
+                                    Click="SubmitPublishGitHub_Click"/>
+                        </WrapPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- 60 FPS GPU-ACCELERATED CYBER-QUEEN MECHA-BEE OVERLAY -->
+            <controls:CyberBeeOverlay x:Name="CyberBeeControl" Grid.ColumnSpan="2" IsHitTestVisible="False" Panel.ZIndex="100"/>
         </Grid>
     </Grid>
 </Window>

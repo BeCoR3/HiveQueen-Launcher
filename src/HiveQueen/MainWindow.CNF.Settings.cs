@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using HiveQueen.Models;
+using HiveQueen.Services;
 
 namespace HiveQueen;
 
@@ -33,23 +34,41 @@ public partial class MainWindow
         foreach (var s in CnfSettings.Untested) CnfOtherPanel.Children.Add(BuildCnfRow(s, CnfUntestedSection));
     }
 
+    /// <summary>Rebuilds the F10 settings UI in the active language and reloads settings.ini values.</summary>
+    public void RebuildCnfSettingsLocalized()
+    {
+        if (CnfPicturePanel == null || CnfOtherPanel == null) return;
+        _cnfLoading = true;
+        try
+        {
+            CnfPicturePanel.Children.Clear();
+            CnfOtherPanel.Children.Clear();
+            _cnfCombos.Clear();
+            BuildCnfSettings();
+        }
+        finally { _cnfLoading = false; }
+        LoadCnfSettings();
+    }
+
     private FrameworkElement BuildCnfRow(CnfSetting s, string section)
     {
+        var labelText = Localizer.T(s.Label).ToUpperInvariant();
+        var hintText = Localizer.T(s.Hint);
         var panel = new StackPanel { Margin = new Thickness(0, 0, 24, 12), Width = 270 };
         panel.Children.Add(new TextBlock
         {
-            Text = s.Label.ToUpperInvariant(),
+            Text = labelText,
             FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Color.FromRgb(0xCB, 0xD5, 0xE1)),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 4),
-            ToolTip = s.Hint
+            ToolTip = hintText
         });
-        var combo = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = s.Hint };
+        var combo = new ComboBox { Width = 260, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = hintText };
         if (TryFindResource("ModernComboBox") is Style style) combo.Style = style;
         foreach (var (value, text) in s.Values)
-            combo.Items.Add(new ComboBoxItem { Tag = value, Content = text });
+            combo.Items.Add(new ComboBoxItem { Tag = value, Content = Localizer.T(text) });
         combo.SelectedIndex = 0;
         combo.SelectionChanged += (_, _) =>
         {
@@ -70,7 +89,7 @@ public partial class MainWindow
         CnfOtherExpander.IsEnabled = title != null;
         if (title == null)
         {
-            CnfSettingsStatusText.Text = "Not found yet. Start CNF once, so its data\\TITLE_ID folder is made, then open this page again.";
+            CnfSettingsStatusText.Text = Localizer.T("Not found yet. Start CNF once, so its data\\TITLE_ID folder is made, then open this page again.");
             return;
         }
 
@@ -88,7 +107,7 @@ public partial class MainWindow
             }
         }
         finally { _cnfLoading = false; }
-        CnfSettingsStatusText.Text = "Changes are written to " + file + " at once. Some take effect at the next start.";
+        CnfSettingsStatusText.Text = string.Format(Localizer.T("Changes are written to {0} at once. Some take effect at the next start."), file);
     }
 
     private void CnfWriteSetting(string key, string section, string value)
@@ -102,11 +121,11 @@ public partial class MainWindow
             var temp = file + ".new";
             File.WriteAllText(temp, text);
             File.Move(temp, file, overwrite: true);
-            CnfSettingsStatusText.Text = $"{key} = {value} written to settings.ini.";
+            CnfSettingsStatusText.Text = string.Format(Localizer.T("{0} = {1} written to settings.ini."), key, value);
         }
         catch (Exception ex)
         {
-            CnfSettingsStatusText.Text = "Not written: " + ex.Message;
+            CnfSettingsStatusText.Text = string.Format(Localizer.T("Not written: {0}"), ex.Message);
         }
     }
 

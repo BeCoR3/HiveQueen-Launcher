@@ -43,25 +43,28 @@ public partial class MainWindow
     private void UpdateCnfState()
     {
         if (CnfStatusText == null) return;
+        if (!_cnfRunning)
+            PortSettingsService.TryApplyStagedPresetIfReady(Paths.HiveQueenLarpSlug, CnfFolderPath);
+
         var installed = CnfInstalled;
         var sha = installed ? SecurityService.ComputeSha256(CnfExePath)[..12] + "..." : "";
 
         if (_cnfNote != null) CnfStatusText.Text = _cnfNote;
-        else if (_cnfBusy) CnfStatusText.Text = "Compilando / verificando...";
-        else if (_cnfRunning) CnfStatusText.Text = "Em execução...";
+        else if (_cnfBusy) CnfStatusText.Text = Localizer.T("Compiling / verifying...");
+        else if (_cnfRunning) CnfStatusText.Text = Localizer.T("Running...");
         else if (!installed)
         {
             CnfStatusText.Text =
-                $"Fonte configurada: {_config.CnfSourceDir}\n" +
-                $"Saída esperada (.exe): {Path.Combine(CnfFolderPath, "larp.exe")} (não encontrado — clique em Compilar Localmente)";
+                string.Format(Localizer.T("Configured source: {0}"), _config.CnfSourceDir) + "\n" +
+                string.Format(Localizer.T("Expected output (.exe): {0} (not found — click 'Audit & Build')"), Path.Combine(CnfFolderPath, "larp.exe"));
         }
         else
         {
-            var gameDir = !string.IsNullOrWhiteSpace(_config.GameFolder) ? _config.GameFolder : "(não selecionada)";
+            var gameDir = !string.IsNullOrWhiteSpace(_config.GameFolder) ? _config.GameFolder : Localizer.T("(not selected)");
             CnfStatusText.Text =
-                $"Fonte: {_config.CnfSourceDir}\n" +
-                $"Saída (.exe): {CnfExePath} (SHA-256: {sha})\n" +
-                $"Jogo (GTA): {gameDir}";
+                string.Format(Localizer.T("Source: {0}"), _config.CnfSourceDir) + "\n" +
+                string.Format(Localizer.T("Output (.exe): {0} (SHA-256: {1})"), CnfExePath, sha) + "\n" +
+                string.Format(Localizer.T("Game (GTA): {0}"), gameDir);
         }
 
         if (CnfBuildLocalButton != null) CnfBuildLocalButton.IsEnabled = !_cnfBusy && !_cnfRunning;
@@ -78,11 +81,12 @@ public partial class MainWindow
         {
             var mode = SharedSaveService.GetEffectiveMode(Paths.HiveQueenLarpSlug, _config);
             CnfSharedSaveBadgeText.Text = mode == SaveSyncMode.Junction
-                ? "Shared Save Vault: Junction"
-                : "Shared Save Vault: Auto-Sync";
+                ? Localizer.T("Shared Save Vault: Junction")
+                : Localizer.T("Shared Save Vault: Auto-Sync");
         }
         UpdateCnfComponentsStatus();
         UpdateCnfOptInState();
+        RefreshCnfRatingAndConfigCard();
     }
 
     private void UpdateCnfComponentsStatus()
@@ -113,14 +117,14 @@ public partial class MainWindow
         _config.CnfSourceDir = input;
         _configService.Save(_config);
         _cnfBusy = true;
-        _cnfNote = "Sincronizando origem Git...";
+        _cnfNote = Localizer.T("Syncing Git source...");
         UpdateCnfState();
         try
         {
             var resolved = await GitSourceService.ResolveOrSyncAsync(input, Paths.HiveQueenLarpSlug, fetchUpdates: true, CnfLog);
             _cnfNote = resolved != null
-                ? $"Origem pronta: {resolved}"
-                : "Falha ao sincronizar origem Git (verifique o log abaixo).";
+                ? string.Format(Localizer.T("Source ready: {0}"), resolved)
+                : Localizer.T("Failed to sync Git source (check log below).");
         }
         finally
         {
@@ -133,17 +137,17 @@ public partial class MainWindow
     {
         if (_cnfBusy || _cnfRunning) return;
         _cnfBusy = true;
-        _cnfNote = "Instalando NVIDIA DLSS + DLSS-G oficiais (Authenticode)...";
+        _cnfNote = Localizer.T("Installing official NVIDIA DLSS + DLSS-G (Authenticode)...");
         UpdateCnfState();
         try
         {
             var ok = await OfficialComponentsService.InstallDlssAsync(this, CnfFolderPath, CnfLog);
-            _cnfNote = ok ? "DLSS + DLSS-G oficiais instalados e validados." : "Instalação DLSS cancelada ou bloqueada.";
+            _cnfNote = ok ? Localizer.T("Official DLSS + DLSS-G installed and verified.") : Localizer.T("DLSS installation cancelled or blocked.");
         }
         catch (Exception ex)
         {
             CnfLog("[ERRO][DLSS] " + ex.Message);
-            _cnfNote = "Erro ao instalar DLSS: " + ex.Message;
+            _cnfNote = string.Format(Localizer.T("Error installing DLSS: {0}"), ex.Message);
         }
         finally
         {
@@ -156,17 +160,17 @@ public partial class MainWindow
     {
         if (_cnfBusy || _cnfRunning) return;
         _cnfBusy = true;
-        _cnfNote = "Instalando NVIDIA Streamline SDK x64 oficial (Authenticode)...";
+        _cnfNote = Localizer.T("Installing official NVIDIA Streamline SDK x64 (Authenticode)...");
         UpdateCnfState();
         try
         {
             var ok = await OfficialComponentsService.InstallStreamlineAsync(this, CnfFolderPath, CnfLog);
-            _cnfNote = ok ? "Streamline SDK x64 oficial instalado e validado." : "Instalação Streamline cancelada ou bloqueada.";
+            _cnfNote = ok ? Localizer.T("Official Streamline SDK x64 installed and verified.") : Localizer.T("Streamline installation cancelled or blocked.");
         }
         catch (Exception ex)
         {
             CnfLog("[ERRO][STREAMLINE] " + ex.Message);
-            _cnfNote = "Erro ao instalar Streamline: " + ex.Message;
+            _cnfNote = string.Format(Localizer.T("Error installing Streamline: {0}"), ex.Message);
         }
         finally
         {
@@ -230,11 +234,11 @@ public partial class MainWindow
             CnfMfgOptInCheckBox.IsChecked = _config.CnfMfgOptInEnabled && hasDll;
             CnfMfgOptInCheckBox.IsEnabled = hasDll && !_cnfRunning;
             CnfMfgPathText.Text = hasDll
-                ? $"DLL selecionada: {_config.CnfMfgDllPath}"
-                : "DLL selecionada: (nenhuma — desativado por padrão)";
+                ? string.Format(Localizer.T("Selected DLL: {0}"), _config.CnfMfgDllPath)
+                : Localizer.T("Selected DLL: (none — disabled by default)");
             CnfMfgShaText.Text = hasDll
-                ? $"SHA-256 fixado:  {_config.CnfMfgDllSha256}"
-                : "SHA-256 fixado:  (nenhum)";
+                ? string.Format(Localizer.T("Pinned SHA-256:  {0}"), _config.CnfMfgDllSha256)
+                : Localizer.T("Pinned SHA-256:  (none)");
             if (CnfHdrCheckBox != null) CnfHdrCheckBox.IsChecked = _config.CnfHdrEnabled;
             if (CnfHdrPaperWhiteBox != null) CnfHdrPaperWhiteBox.Text = string.IsNullOrWhiteSpace(_config.CnfHdrPaperWhite) ? "150" : _config.CnfHdrPaperWhite;
             if (CnfHdrMaxNitsBox != null) CnfHdrMaxNitsBox.Text = _config.CnfHdrMaxNits ?? "";
@@ -432,7 +436,7 @@ public partial class MainWindow
             Directory.Exists(shaderDir) ? shaderDir : null,
             gitCommit,
             breachCount: 0);
-        _cnfNote = $"SHA-256 registrado: {sha[..16]}...";
+        _cnfNote = string.Format(Localizer.T("SHA-256 pinned: {0}..."), sha[..16]);
         CnfLog($"[SHA-256] Registrado hivequeen-larp ({CnfExePath}) | Shaders + Commit ({gitCommit ?? "local"}): {sha}");
         UpdateCnfState();
     }
@@ -449,7 +453,7 @@ public partial class MainWindow
         if (!string.IsNullOrWhiteSpace(_config.CnfSourceDir) && Directory.Exists(_config.CnfSourceDir))
             OpenFolder(_config.CnfSourceDir);
         else
-            LocBox.Show(this, $"Pasta fonte não encontrada:\n{_config.CnfSourceDir}", "CNF — Hive Queen", MessageBoxButton.OK, MessageBoxImage.Warning);
+            LocBox.Show(this, string.Format(Localizer.T("Source folder not found:\n{0}"), _config.CnfSourceDir), "CNF — Hive Queen", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private async void CnfBuildLocal_Click(object sender, RoutedEventArgs e) => await BuildLocalCnfAsync();
@@ -629,6 +633,7 @@ public partial class MainWindow
             cts.Dispose();
             _cnfRunning = false;
             await SharedSaveService.PostLaunchSyncAsync(Paths.HiveQueenLarpSlug, CnfFolderPath, _config, CnfLog);
+            PortSettingsService.TryApplyStagedPresetIfReady(Paths.HiveQueenLarpSlug, CnfFolderPath);
             UpdateCnfState();
             LoadCnfSettings();
         }

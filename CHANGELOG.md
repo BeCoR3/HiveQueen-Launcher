@@ -1,5 +1,26 @@
 ﻿# Changelog — Hive Queen Launcher
 
+## [v2.4.0] - 2026-12-12
+### Novidades Principais / What's New
+- **Community Hub Zero-Server (Notas 5★ & Presets de Hardware via GitHub):**
+  - Sistema completo de avaliação comunitária **5 estrelas** (`FPS`, `Estabilidade`, `Visual`, `Input`) com média ponderada e **Bayesian Score** exibido nos cards da Home, barra lateral e detalhes de cada build (sem backend próprio — sincronização manual HTTPS com `data/community-hub.json` no GitHub + seed offline embutido e submissão segura via Issue Template + GitHub Actions `community-ingest.yml`).
+  - Ranking e biblioteca de **Presets de Hardware** (incluindo baselines verificados para `HiveQueen-Larp`, `Darner` e `LarpCity`, com exportação/importação `.hqpreset` e allowlist estrita de chaves INI).
+- **Detector de Hardware Opt-In & Config/FPS Pós-1ª-Execução (`PortSettingsService`):**
+  - Detecção local **100% opt-in e não-invasiva** (`HardwareProbeService.DetectLocalHardwareOptIn()`, nunca executada silenciosamente na inicialização, zero seriais/MAC/usernames) lendo apenas CPU, RAM total e GPU/VRAM para calcular a compatibilidade (`% Match`) com presets da comunidade.
+  - Inspeção e aplicação segura de configurações pós-1ª-execução (`settings.ini` / `darner-settings.txt`) com backup `.hq.bak`, **Staged Presets** automáticos quando a pasta `data\<TITLE_ID>` ainda não existir e toggle direto de **Overlay de FPS no jogo**.
+- **Localização Bidirecional 100% PT-BR / EN:**
+  - Tradução completa e em tempo real de toda a interface, diálogos, badges dinâmicos, tooltips, logs e janelas auxiliares (`Localizer.cs` + `Localizer.HiveQueen.cs`) entre **Português (BR)** e **English**.
+- **Layout Moderno Gaming / Community Hub + Atalhos de Teclado:**
+  - Nova aba **Comunidade & Presets** (`Ctrl+2`), busca rápida (`Ctrl+F`), navegação completa por teclado (`Ctrl+1`..`Ctrl+6`), atualização manual (`F5`), ajuda rápida (`F1`), seletor de identidade opcional (`Anônimo` / `@X` / `@GitHub`) e modo **Reduzir Animações**.
+- **Abelha Cyber-Queen 60 FPS & `KeybindsWindow` Dark Cyber-Hive:**
+  - Novo overlay vetorial **`CyberBeeOverlay`** com animação fluida GPU/60 FPS (pausada automaticamente ao minimizar ou quando *Reduzir Animações* estiver ativo).
+  - Janela **`KeybindsWindow`** redesenhada no tema **Dark Cyber-Hive** com atalhos do Launcher, hotkeys do `HiveQueen-Larp` (`F9`/`F10`) e controles do `Darner` (`F1`/`F2`/`F3`).
+
+### Segurança & Integridade
+- Mantidas todas as proteções do `SecurityService`, bloqueio de quarentena (`VODKA` impedido de receber votos, presets ou execução), zero auto-update e operação offline-first.
+
+---
+
 ## [v2.2.1] - 2026-12-10
 ### Correções de Bugs
 - **Pipelines muito lentos na primeira vez:** os compiladores de pipeline agora rodam com prioridade normal durante o carregamento no menu (antes ficavam abaixo do normal e perdiam CPU) e com número de workers ajustado à CPU e RAM do PC.

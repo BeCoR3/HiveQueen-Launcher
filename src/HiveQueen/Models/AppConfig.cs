@@ -119,4 +119,16 @@ public sealed class AppConfig
     public Dictionary<string, string> ViceXInstalled { get; set; } = new();
     /// <summary>World Smith Trainer VI: runner key ("Darner" or "VIctory") -> installed release tag.</summary>
     public Dictionary<string, string> WorldSmithInstalled { get; set; } = new();
+
+    /// <summary>Community Hub attribution mode: "anonymous", "x", or "github".</summary>
+    public string CommunityCreatorMode { get; set; } = "anonymous";
+
+    /// <summary>Optional @handle for Community Hub ratings and hardware presets.</summary>
+    public string CommunityCreatorHandle { get; set; } = "";
+
+    /// <summary>When true, disables Cyber-Queen Bee ambient flights and UI transition animations.</summary>
+    public bool ReduceAnimations { get; set; } = false;
+
+    /// <summary>Opt-in in-game FPS/telemetry overlay preference applied via PortSettingsService.</summary>
+    public bool ShowInGameFpsOverlay { get; set; } = false;
 }
