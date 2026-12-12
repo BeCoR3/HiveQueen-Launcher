@@ -388,6 +388,71 @@ public partial class MainWindow
             OpenCommunitySubmitModal(_selectedPortWatch.Slug, loadCurrentIni: true);
     }
 
+    private void CnfSmartPerf_Click(object sender, RoutedEventArgs e) =>
+        ApplySmartPresetForPort(Paths.HiveQueenLarpSlug, "HiveQueen-Larp", CnfFolderPath, SmartPresetProfile.Performance);
+
+    private void CnfSmartBalanced_Click(object sender, RoutedEventArgs e) =>
+        ApplySmartPresetForPort(Paths.HiveQueenLarpSlug, "HiveQueen-Larp", CnfFolderPath, SmartPresetProfile.Balanced);
+
+    private void CnfSmartQuality_Click(object sender, RoutedEventArgs e) =>
+        ApplySmartPresetForPort(Paths.HiveQueenLarpSlug, "HiveQueen-Larp", CnfFolderPath, SmartPresetProfile.Quality);
+
+    private void PwSmartPerf_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPortWatch != null)
+            ApplySmartPresetForPort(_selectedPortWatch.Slug, _selectedPortWatch.Name, _selectedPortWatch.IsolatedInstallDir, SmartPresetProfile.Performance);
+    }
+
+    private void PwSmartBalanced_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPortWatch != null)
+            ApplySmartPresetForPort(_selectedPortWatch.Slug, _selectedPortWatch.Name, _selectedPortWatch.IsolatedInstallDir, SmartPresetProfile.Balanced);
+    }
+
+    private void PwSmartQuality_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPortWatch != null)
+            ApplySmartPresetForPort(_selectedPortWatch.Slug, _selectedPortWatch.Name, _selectedPortWatch.IsolatedInstallDir, SmartPresetProfile.Quality);
+    }
+
+    private void ApplySmartPresetForPort(string portSlug, string displayName, string installDir, SmartPresetProfile profile)
+    {
+        if (PortWatchService.IsQuarantinedSlug(portSlug))
+        {
+            LocBox.Show(this, Localizer.T("Blocked: cannot apply presets to a quarantined build."), "Hive Queen", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var plan = SmartPresetEngineService.BuildRecommendedPreset(portSlug, displayName, profile, _detectedUserRig);
+        _detectedUserRig = plan.Rig;
+
+        var ask = LocBox.Show(
+            this,
+            $"{plan.HumanSummary}\n\n" +
+            string.Format(Localizer.T("Apply these {0} optimized settings to {1} now? (Creates automatic .hq.bak backup)"), plan.Preset.IniSettings.Count, displayName),
+            Localizer.T("1-Click Smart Hardware Preset"),
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (ask != MessageBoxResult.Yes) return;
+
+        var (ok, msg) = PortSettingsService.ApplyPresetToPort(portSlug, installDir, plan.Preset);
+        if (ok)
+        {
+            if (string.Equals(CommunityHubService.NormalizePortSlug(portSlug), Paths.HiveQueenLarpSlug, StringComparison.OrdinalIgnoreCase))
+            {
+                LoadCnfSettings();
+                RefreshCnfRatingAndConfigCard();
+            }
+            else if (_selectedPortWatch != null)
+            {
+                RefreshPortWatchRatingAndConfigCard(_selectedPortWatch);
+            }
+        }
+
+        LocBox.Show(this, msg, Localizer.T("1-Click Smart Hardware Preset"), MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+    }
+
     private void CnfFpsOverlay_Changed(object sender, RoutedEventArgs e)
     {
         if (_fpsOverlayUpdating || !IsLoaded) return;

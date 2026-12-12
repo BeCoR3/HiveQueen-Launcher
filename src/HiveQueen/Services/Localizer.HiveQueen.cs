@@ -453,6 +453,23 @@ boost ||| boost
 1 level down ||| 1 nível abaixo
 2 levels down ||| 2 níveis abaixo
 
+# ---- v2.4.3 Smart 1-Click Hardware x Engine Presets
+⚡ Auto-Preset (Your PC): ||| ⚡ Auto-Preset (Seu PC):
+Balanced ||| Balanceado
+Quality ||| Qualidade
+Automatically optimizes for maximum FPS on your hardware (GPU/VRAM) ||| Otimiza automaticamente para o máximo de FPS no seu hardware (GPU/VRAM)
+Recommended balance between FPS and visual sharpness for your hardware ||| Equilíbrio recomendado entre FPS e nitidez para o seu hardware
+Prioritizes visual fidelity while keeping your GPU VRAM stable ||| Prioriza fidelidade visual mantendo estabilidade na VRAM da sua GPU
+Performance (Max FPS) ||| Desempenho (Máx. FPS)
+Balanced (Recommended) ||| Balanceado (Recomendado)
+Quality (Visual) ||| Qualidade (Visual)
+Engine ||| Engine
+Profile ||| Perfil
+Texture detail lowered to prevent 6–8 GB VRAM spillover stutters/FPS drops. ||| Detalhe de texturas reduzido para evitar estouro de VRAM (6–8 GB) e quedas de FPS.
+Full texture streaming enabled for high-VRAM GPU. ||| Streaming de texturas completo ativado para GPU com VRAM alta.
+1-Click Smart Hardware Preset ||| Auto-Preset Inteligente (1-Clique)
+Apply these {0} optimized settings to {1} now? (Creates automatic .hq.bak backup) ||| Aplicar estas {0} configurações otimizadas em {1} agora? (Cria backup .hq.bak automático)
+
 # ---- ALL 97 CNF / F10 Graphic Settings (Models/CnfSettings.cs)
 Resolution ||| Resolução
 Output size the title renders at: its window, its back buffers and the targets sized from the output (the render size is a part of it). Takes effect at the next start (the title makes its window and back buffers at this size once, at start). ||| Tamanho de saída em que o jogo renderiza: a janela, os back buffers e os alvos dimensionados a partir da saída (o tamanho de renderização é uma fração dele). Entra em vigor na próxima inicialização (o jogo cria a janela e os back buffers nesse tamanho uma vez, ao abrir).
