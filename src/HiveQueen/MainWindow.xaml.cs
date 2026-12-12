@@ -82,6 +82,7 @@ public partial class MainWindow : Window
             RefreshAllRatingBadges();
             RefreshHeaderAndIdentityTexts();
             InitLivingBee();
+            _ = Task.Run(() => SecurityService.RunStartupLegacyRemediation());
             OriginSetupService.PromptFirstRunSetupIfNeeded(this, _config, _configService);
             _ = RunStartupMetadataReleaseCheckAsync();
             _ = RefreshToolchainStatusAsync();
