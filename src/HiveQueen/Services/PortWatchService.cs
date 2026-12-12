@@ -188,13 +188,13 @@ public static class PortWatchService
             Rank: rank,
             Name: "Darner (TrustNo1)",
             Slug: DarnerSlug,
-            Tier: PortWatchEntry.TierFromRank(rank),
+            Tier: PortWatchTier.Standard,
             ProgressPercent: 91.5,
             SupportsNvidia: true,
             SupportsAmd: true,
             GitUrl: DarnerGitUrl,
-            Summary: "Base nova auditada (v2026.12.11.02) · Hardened Hive Queen (sem DLLs fechadas, remoção automática de .bat, offline-first)",
-            Details: "Núcleo reconstruído por TrustNo1 (v2026.12.11.02: hotkeys de controle, orçamento automático de VRAM para placas 6 GB+, preload inteligente, 1440p nativo, F1 com mouse, SDKs oficiais NVIDIA/AMD assinados). Protegido com camadas Hive Queen: DARNER_UPDATE_CHECK=0, remoção automática de scripts .bat inseguros antes da compilação, SHA-256 pinning e Shared Save Vault.",
+            Summary: "⚠ 33 alertas na auditoria estática (PEB, mods, UAC, NvAPI DRS) · Código aberto sem DLLs fechadas",
+            Details: "Base reconstruída por TrustNo1 (sem DLLs fechadas), porém mantém superfícies sinalizadas pelo scanner Hive Queen (host_name.rs PEB spoofing, mods.rs auto-loader, /DELAYLOAD:winmm.dll, ShellExecuteW runas, NvAPI DRS write e scripts .bat). Listado por último até endurecimento próprio. Recomendado: HiveQueen-Larp (0 brechas).",
             IsolatedInstallDir: Paths.GetPortInstallDir(DarnerSlug),
             IsolatedSourceDir: Paths.GetPortSourceDir(DarnerSlug),
             IsQuarantined: false,
@@ -230,42 +230,42 @@ public static class PortWatchService
 
         return
         [
-            MakeDarnerEntry(1),
             Make(
-                2, "LarpCity", "larp-original", 90.3, true, true,
+                1, "LarpCity", "larp-original", 90.3, true, true,
                 "https://github.com/larpcity/larp",
                 "Active leader (RT Off 90.3% @ 28.9 FPS, RT On 87.0% @ 23.9 FPS)",
                 "1,309 testers, 90% works, 0.63 crashes/hr, 10GB VRAM / 12GB RAM, 75% render (86% RT On). NVIDIA: 514 @ 28.5 FPS | AMD: 78 @ 30.3 FPS. Isolated from HiveQueen-Larp."),
             Make(
-                3, "MiniXS", "minixs", 89.6, true, true,
+                2, "MiniXS", "minixs", 89.6, true, true,
                 "https://github.com/Androtim/MiniXS",
                 "Active high-fidelity port (RT Off 89.6% @ 23.1 FPS, 93% render; RT On 88.1% @ 24.2 FPS)",
                 "99 testers, 83% works, 0.53 crashes/hr, 10.4GB VRAM / 11GB RAM. NVIDIA: 27 @ 23.8 FPS | AMD: 6 @ 24.9 FPS."),
             Make(
-                4, "larp-amd", "larp-amd", 88.6, true, true,
+                3, "larp-amd", "larp-amd", 88.6, true, true,
                 "https://github.com/iceboerg00/larp-amd",
                 "Active AMD-tuned LarpCity fork (RT Off 88.6% @ 28.0 FPS; RT On 86.3% @ 24.1 FPS)",
                 "626 testers, 88% works, 0.81 crashes/hr, 11GB VRAM / 12GB RAM, 75% render (85% RT On). NVIDIA: 96 @ 27.1 FPS | AMD: 174 @ 27.8 FPS."),
             Make(
-                5, "victory-bogdy", "victory-bogdy", 85.2, true, true,
+                4, "victory-bogdy", "victory-bogdy", 85.2, true, true,
                 "https://github.com/ByBogdy/victory-bogdy",
                 "Active AMD-optimized VIctory fork (RT On 85.2% @ 23.6 FPS, 85% render; RT Off 74.6%)",
                 "73 testers, 83% works, 0.22 crashes/hr, 14GB VRAM / 12GB RAM. NVIDIA: 5 @ 13.5 FPS | AMD: 30 @ 22.9 FPS."),
             Make(
-                6, "JustCity", "justcity", 80.6, true, false,
+                5, "JustCity", "justcity", 80.6, true, false,
                 "https://github.com/JustNowaa/JustCity",
                 "Active NVIDIA port (RT Off 80.6% @ 23.0 FPS, 75% render; RT On 70.0% @ 16.8 FPS)",
                 "34 testers, 64% works, 0.51 crashes/hr, 14GB VRAM / 22GB RAM. NVIDIA: 16 @ 23.9 FPS."),
             Make(
-                7, "VIctory-xmem", "victory-xmem", 79.8, true, true,
+                6, "VIctory-xmem", "victory-xmem", 79.8, true, true,
                 "https://github.com/lobomfz/VIctory-xmem",
                 "Active AMD/Linux-popular VIctory xmem fork (RT Off 79.8% @ 21.2 FPS; RT On 72.9%)",
                 "210 testers (33 Win / 71 Lin), 89% works, 0.23 crashes/hr, 12.6GB VRAM / 18GB RAM, 72% render. NVIDIA: 5 @ 16.0 FPS | AMD: 98 @ 21.4 FPS."),
             Make(
-                8, "victory-rx580", "victory-rx580", 69.4, false, true,
+                7, "victory-rx580", "victory-rx580", 69.4, false, true,
                 "https://github.com/bymsec/victory-rx580",
                 "Active legacy AMD RX580 fork (RT Off 69.4% @ 27.2 FPS, 50% render)",
                 "31 testers, 65% works, 0.15 crashes/hr. AMD: 14 @ 24.3 FPS."),
+            MakeDarnerEntry(8),
             Make(
                 99, "vodka", "vodka", 86.1, true, false,
                 "https://github.com/skuza-oss/vodka",
@@ -313,9 +313,9 @@ public static class PortWatchService
             candidates.Add((name, normalizedSlug, score, nv, amd, repo, summary, details));
         }
 
-        var ranked = new List<PortWatchEntry> { MakeDarnerEntry(1) };
+        var ranked = new List<PortWatchEntry>();
         var quarantined = new List<PortWatchEntry>();
-        var rank = 2;
+        var rank = 1;
         foreach (var c in candidates.OrderByDescending(x => x.Score))
         {
             if (string.Equals(c.Slug, DarnerSlug, StringComparison.OrdinalIgnoreCase))
@@ -349,6 +349,7 @@ public static class PortWatchService
                 rank++;
             }
         }
+        ranked.Add(MakeDarnerEntry(rank));
         ranked.AddRange(quarantined);
         return ranked;
     }

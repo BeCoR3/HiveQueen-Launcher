@@ -218,8 +218,11 @@ public static class GitSourceService
                 }
                 else
                 {
-                    await ProcessRunner.RunAsync(git, "merge --ff-only FETCH_HEAD", targetDir, log, ct);
-                    log("[OK][GIT] Repository synchronized.");
+                    var resetRc = await ProcessRunner.RunAsync(git, "reset --hard FETCH_HEAD", targetDir, log, ct);
+                    if (resetRc == 0)
+                        log("[OK][GIT] Repository synchronized to latest upstream commit.");
+                    else
+                        log($"[WARN][GIT] git reset --hard FETCH_HEAD returned exit code {resetRc}.");
                 }
                 return targetDir;
             }

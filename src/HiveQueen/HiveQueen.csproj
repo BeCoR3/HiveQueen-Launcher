@@ -8,9 +8,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>HiveQueen</AssemblyName>
     <RootNamespace>HiveQueen</RootNamespace>
-    <Version>2.4.1</Version>
-    <AssemblyVersion>2.4.1.0</AssemblyVersion>
-    <FileVersion>2.4.1.0</FileVersion>
+    <Version>2.4.2</Version>
+    <AssemblyVersion>2.4.2.0</AssemblyVersion>
+    <FileVersion>2.4.2.0</FileVersion>
     <AssemblyTitle>Hive Queen Launcher</AssemblyTitle>
     <Product>Hive Queen Launcher</Product>
     <Company>Hive Queen Project</Company>
