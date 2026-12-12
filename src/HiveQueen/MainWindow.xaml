@@ -2675,14 +2675,33 @@
                     </Grid>
                 </Grid>
 
-                <!-- VIEW: SETTINGS (Compact) -->
+                <!-- VIEW: SETTINGS (Tabbed: General & Paths | FPS & Bottleneck Diagnostics) -->
                 <ScrollViewer x:Name="SettingsView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                    <StackPanel MaxWidth="860" HorizontalAlignment="Left" Width="860" Margin="0,0,4,14">
-                        <TextBlock Text="Configurações"
-                                   FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
-                                   FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
-                        <TextBlock Text="Pasta do GTA VI, executável do jogo, armazenamento isolado e política offline."
-                                   FontSize="12" Foreground="#94A3B8" Margin="0,2,0,14"/>
+                    <StackPanel MaxWidth="900" HorizontalAlignment="Left" Width="900" Margin="0,0,4,14">
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Configurações"
+                                           FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                           FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                <TextBlock Text="Pasta do GTA VI, executável, política offline e diagnóstico de FPS &amp; gargalos de hardware."
+                                           FontSize="12" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="SettingsTabGeneralButton" Style="{StaticResource HoneyPrimaryButton}"
+                                        Content="Geral &amp; Caminhos" Padding="14,7" Margin="0,0,8,0"
+                                        Click="SettingsTabGeneral_Click"/>
+                                <Button x:Name="SettingsTabDiagnosticsButton" Style="{StaticResource SecondaryButton}"
+                                        Content="⚡ Diagnóstico de FPS &amp; Gargalos" Padding="14,7"
+                                        Click="SettingsTabDiagnostics_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- SUB-TAB 1: GENERAL & PATHS -->
+                        <StackPanel x:Name="SettingsGeneralPanel">
 
                         <!-- Launcher Updates (Metadata Check Only · 100% Manual Install Policy) -->
                         <Border Background="#D8121826" BorderBrush="#33F59E0B" BorderThickness="1.2" CornerRadius="14" Padding="16,13" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
@@ -2830,6 +2849,137 @@
                                 </StackPanel>
                             </Expander>
                         </Border>
+                        </StackPanel>
+
+                        <!-- SUB-TAB 2: FPS & BOTTLENECK DIAGNOSTICS -->
+                        <StackPanel x:Name="SettingsDiagnosticsPanel" Visibility="Collapsed">
+                            <!-- Hero Card -->
+                            <Border Background="#DF121826" BorderBrush="#F59E0B" BorderThickness="1.4" CornerRadius="14" Padding="18,14" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                                            <TextBlock Text="Diagnóstico de Desempenho, Quedas de FPS &amp; Gargalos"
+                                                       FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                       FontSize="17" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                            <TextBlock Text="Verifica GPU integrada vs dedicada (iGPU), estouro de VRAM, ReBAR/PCIe, HAGS, Shader Heap NVIDIA, Pagefile, plano de energia, cache de pipelines e overlays conflitantes. 100% local e sob demanda."
+                                                       FontSize="11.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <Button x:Name="RunDiagnosticsButton" Style="{StaticResource HoneyPlayButton}"
+                                                    Content="⚡ Executar Diagnóstico" Padding="16,9" Margin="0,0,0,6"
+                                                    Click="RunPerformanceDiagnostics_Click"/>
+                                            <Button x:Name="DiagnosticsChecklistButton" Style="{StaticResource SecondaryButton}"
+                                                    Content="Guia: Queda 4–7 FPS" Padding="12,6" FontSize="11"
+                                                    Click="DiagnosticsShowFpsDropGuide_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border Background="#111725" BorderBrush="#2A364D" BorderThickness="1" CornerRadius="9" Padding="12,8" Margin="0,12,0,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="DiagnosticsRigSummaryText" Grid.Column="0"
+                                                       Text="Clique em 'Executar Diagnóstico' para inspecionar seu hardware, Windows e configuração do port."
+                                                       FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            <StackPanel x:Name="DiagnosticsCountersPanel" Grid.Column="1" Orientation="Horizontal" Visibility="Collapsed" Margin="10,0,0,0">
+                                                <Border Background="#2A1216" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                                                    <TextBlock x:Name="DiagnosticsCriticalCountText" Text="0 Críticos" FontSize="11" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                                </Border>
+                                                <Border Background="#2A2010" BorderBrush="#F59E0B" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="0,0,6,0">
+                                                    <TextBlock x:Name="DiagnosticsWarnCountText" Text="0 Atenção" FontSize="11" FontWeight="Bold" Foreground="#FDE68A"/>
+                                                </Border>
+                                                <Border Background="#10241A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="6" Padding="8,3">
+                                                    <TextBlock x:Name="DiagnosticsOkCountText" Text="0 OK" FontSize="11" FontWeight="Bold" Foreground="#86EFAC"/>
+                                                </Border>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+
+                                    <TextBlock x:Name="DiagnosticsActionFeedbackText" Text="" FontSize="11.5" FontWeight="SemiBold"
+                                               Foreground="#4ADE80" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Inline Contextual Tutorial Card (shown when user clicks Ver Tutorial or Guia 4-7 FPS) -->
+                            <Border x:Name="DiagnosticsTutorialCard" Visibility="Collapsed"
+                                    Background="#131B2E" BorderBrush="#38BDF8" BorderThickness="1.3" CornerRadius="12" Padding="15,12" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="DiagnosticsTutorialTitleText" Grid.Column="0" Text=""
+                                                   FontSize="14" FontWeight="Bold" Foreground="#7DD3FC" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Fechar Guia" Padding="10,4" FontSize="11"
+                                                Click="DiagnosticsCloseTutorial_Click"/>
+                                    </Grid>
+                                    <TextBox x:Name="DiagnosticsTutorialBodyBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                             Background="#0B101B" Foreground="#E2E8F0" BorderBrush="#2A364D" BorderThickness="1"
+                                             FontFamily="Segoe UI" FontSize="12" Padding="10" MaxHeight="300" VerticalScrollBarVisibility="Auto"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Diagnostics Check Results List -->
+                            <ItemsControl x:Name="DiagnosticsResultsList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#D8121826" BorderBrush="{Binding SeverityBorderHex}" BorderThickness="1.2" CornerRadius="12" Padding="14,11" Margin="0,0,0,9" Effect="{StaticResource CardShadow}">
+                                            <Grid>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+
+                                                <Grid Grid.Row="0" Margin="0,0,0,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Background="{Binding SeverityBgHex}" BorderBrush="{Binding SeverityBorderHex}" BorderThickness="1" CornerRadius="5" Padding="8,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding SeverityBadge}" FontSize="10" FontWeight="Bold" Foreground="{Binding SeverityFgHex}"/>
+                                                    </Border>
+                                                    <Border Grid.Column="1" Background="#1A2234" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="5" Padding="7,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Category}" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                    </Border>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                </Grid>
+
+                                                <TextBlock Grid.Row="1" Text="{Binding HumanSummary}" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,6"/>
+
+                                                <TextBlock Grid.Row="2" Text="{Binding TechnicalDetail}" FontFamily="Consolas" FontSize="10.5" Foreground="#64748B" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
+                                                <WrapPanel Grid.Row="3">
+                                                    <Button Style="{StaticResource HoneyPrimaryButton}"
+                                                            Content="{Binding FixButtonLabel}" Padding="12,5" FontSize="11.5" Margin="0,0,8,2"
+                                                            Tag="{Binding}" Click="DiagnosticsApplyFix_Click">
+                                                        <Button.Visibility>
+                                                            <Binding Path="HasFix" Converter="{StaticResource BoolToVisibilityConverter}"/>
+                                                        </Button.Visibility>
+                                                    </Button>
+                                                    <Button Style="{StaticResource SecondaryButton}"
+                                                            Content="Ver Tutorial Passo a Passo" Padding="11,5" FontSize="11.5" Margin="0,0,0,2"
+                                                            Tag="{Binding}" Click="DiagnosticsOpenTutorial_Click">
+                                                        <Button.Visibility>
+                                                            <Binding Path="HasTutorial" Converter="{StaticResource BoolToVisibilityConverter}"/>
+                                                        </Button.Visibility>
+                                                    </Button>
+                                                </WrapPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

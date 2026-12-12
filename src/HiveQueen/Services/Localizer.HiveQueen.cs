@@ -840,5 +840,24 @@ Select a .zip save from the list first. ||| Selecione um save .zip da lista prim
 Launch HiveQueen-Larp once to create the saves folder before importing a .zip. ||| Inicie o HiveQueen-Larp uma vez para criar a pasta de saves antes de importar um .zip.
 No saves.old backup found. ||| Nenhum backup saves.old encontrado.
 Restore the previous backup (saves.old)? ||| Restaurar o backup anterior (saves.old)?
+
+# ---- Performance Diagnostics & Bottleneck Analyzer (SettingsView)
+General & Paths ||| Geral & Caminhos
+⚡ FPS & Bottleneck Diagnostics ||| ⚡ Diagnóstico de FPS & Gargalos
+GTA VI folder, executable, offline policy, and hardware FPS & bottleneck diagnostics. ||| Pasta do GTA VI, executável, política offline e diagnóstico de FPS & gargalos de hardware.
+Performance, FPS Drop & Bottleneck Diagnostics ||| Diagnóstico de Desempenho, Quedas de FPS & Gargalos
+Checks integrated vs dedicated GPU (iGPU), VRAM spillover, ReBAR/PCIe, HAGS, NVIDIA Shader Heap, Pagefile, power plan, pipeline cache, and conflicting overlays. 100% local and on-demand. ||| Verifica GPU integrada vs dedicada (iGPU), estouro de VRAM, ReBAR/PCIe, HAGS, Shader Heap NVIDIA, Pagefile, plano de energia, cache de pipelines e overlays conflitantes. 100% local e sob demanda.
+⚡ Run Diagnostics ||| ⚡ Executar Diagnóstico
+Guide: 4–7 FPS Drops ||| Guia: Queda 4–7 FPS
+Click 'Run Diagnostics' to inspect your hardware, Windows settings, and port configuration. ||| Clique em 'Executar Diagnóstico' para inspecionar seu hardware, Windows e configuração do port.
+Analyzing hardware, Windows settings, drivers, and port configuration... ||| Analisando hardware, configurações do Windows, drivers e configuração do port...
+  ·  [Hybrid iGPU + dGPU detected!] |||   ·  [Vídeo integrado + GPU dedicada detectados!]
+{n0} Critical ||| {n0} Crítico(s)
+{n0} Warning ||| {n0} Atenção
+{n0} OK ||| {n0} OK
+Diagnostics failed: {0} ||| Falha no diagnóstico: {0}
+Close Guide ||| Fechar Guia
+View Step-by-Step Tutorial ||| Ver Tutorial Passo a Passo
+Severe FPS Drop Checklist (4–7 FPS on Strong GPUs) ||| Checklist de Queda Extrema (4–7 FPS em Placas Fortes)
 """;
 }
