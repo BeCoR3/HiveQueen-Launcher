@@ -411,7 +411,7 @@ public partial class MainWindow
         CnfGearMenu.IsOpen = false;
         var dlg = new OpenFolderDialog
         {
-            Title = "Selecionar repositório local CNF-Larp",
+            Title = "Selecionar repositório local HiveQueen-Larp",
             InitialDirectory = Directory.Exists(_config.CnfSourceDir) ? _config.CnfSourceDir : @"C:\"
         };
         if (dlg.ShowDialog(this) != true || string.IsNullOrWhiteSpace(dlg.FolderName)) return;

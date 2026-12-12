@@ -9,6 +9,10 @@
     <AssemblyName>HiveQueen</AssemblyName>
     <RootNamespace>HiveQueen</RootNamespace>
     <Version>2.3.0</Version>
+    <AssemblyTitle>Hive Queen Launcher</AssemblyTitle>
+    <Product>Hive Queen Launcher</Product>
+    <Company>Hive Queen Project</Company>
+    <Description>Hive Queen Launcher — Security-Hardened Port &amp; Build Manager</Description>
     <ApplicationIcon>assets\hivequeen-logo.ico</ApplicationIcon>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>none</DebugType>

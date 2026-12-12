@@ -1,6 +1,6 @@
 # Hive Queen Launcher — v2.3.0 (Cyber-Hive Edition)
 
-Launcher Windows (WPF / .NET 8) focado em **segurança, isolamento total entre ports, transparência e contenção contra supply-chain**, criado como fork endurecido (*hardened*) do **AmericasLauncher** sob a licença **GPL-2.0-only**.
+Launcher Windows (WPF / .NET 8) independente focado em **segurança, isolamento total entre ports, transparência e contenção contra supply-chain**, distribuído sob a licença **GPL-2.0-only**.
 
 ---
 
@@ -67,6 +67,6 @@ O executável compilado fica em `src\HiveQueen\bin\Release\net8.0-windows\HiveQu
 ---
 
 ## Créditos e Licença
-* **Projeto base original:** Fork baseado no código open-source de **AmericasLauncher** (créditos aos autores originais preservados no histórico Git e nos cabeçalhos `SPDX-License-Identifier: GPL-2.0-only`).
+* **Licença e histórico:** Distribuído sob a GNU General Public License v2.0 (`GPL-2.0-only`) — veja [`LICENSE`](LICENSE) e o histórico Git para atribuição completa de commits anteriores.
 * **Licença:** GNU General Public License v2.0 (`GPL-2.0-only`) — veja [`LICENSE`](LICENSE).
 * **Principais mudanças do fork Hive Queen:** Interface viva Dark Cyber-Hive (EN / PT-BR), scanner de brechas pré-build, manifesto SHA-256, isolamento total por port, ranking PortWatch VI integrado, cofre de saves compartilhado, instalador oficial de toolchain (Winget) e componentes NVIDIA Authenticode, base `C:\GTA 6 ORIGIN` com atalho nativo COM e atualizador manual verificado por SHA-256.

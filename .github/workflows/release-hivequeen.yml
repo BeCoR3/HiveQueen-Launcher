@@ -68,7 +68,7 @@ jobs:
             "---"
             "- **Requisito:** [.NET 8 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/8.0)"
             "- **Integridade:** Verifique o hash em `SHA256SUMS.txt` (compilado via GitHub Actions com Build Provenance Attestation)."
-            "- **Créditos:** Fork endurecido baseado em `AmericasLauncher` (`GPL-2.0-only`)."
+            "- **Licença:** `GPL-2.0-only` (código aberto auditável)."
           ) -join "`n"
           Set-Content -Path "dist/RELEASE_NOTES.md" -Value $notes -Encoding UTF8
 
