@@ -1,5 +1,16 @@
 ﻿# Changelog — Hive Queen Launcher
 
+## [v2.4.4] - 2026-12-12
+### Aba de Diagnóstico de FPS, Gargalos & Tutoriais de Hardware (em Configurações)
+- **Nova sub-aba `⚡ Diagnóstico de FPS & Gargalos` em Configurações (`PerformanceDiagnosticsService`):** 100% local e sob demanda (nunca roda em segundo plano), com 12 verificações profundas para identificar causas de quedas para 4–7 FPS, travamentos e baixo desempenho em ports do GTA VI:
+  - **iGPU vs GPU Dedicada (Hybrid Graphics):** detecta sistemas com vídeo integrado + placa dedicada e oferece **1-clique seguro (`HKCU\...\UserGpuPreferences`)** para travar `larp.exe` e ports compilados em *Alto Desempenho* (`GpuPreference=2;`, sem precisar de Admin).
+  - **Estouro de VRAM (ex: RTX 5060 Ti 8 GB / 4060):** cruza a VRAM real com `settings.ini` (`texture_detail`, resolução, FG) e oferece **1-clique** para aplicar um preset seguro que evita paginação pela PCIe.
+  - **Resizable BAR (ReBAR / Above 4G Decoding) & PCIe x16:** orienta com tutorial específico por fabricante de placa-mãe (ASUS, MSI, Gigabyte, ASRock) + checagem de *Bus Interface* no GPU-Z e Painel NVIDIA.
+  - **HAGS (`HwSchMode`), NVIDIA Shader Heap (`0x001ABC0F`), Cache de Pipelines Frio, Plano de Energia / PCIe ASPM, Modo de Jogo, RAM & Pagefile, Espaço em Disco, DLSS/DLSS-G Oficiais e Overlays DX12 (RTSS/Afterburner/Discord/NVIDIA Overlay).**
+  - **Guia Dedicado `Queda 4–7 FPS`:** checklist interativo específico para GPUs fortes rodando abaixo do esperado.
+
+---
+
 ## [v2.4.3] - 2026-12-12
 ### Motor de Auto-Preset 1-Clique (Hardware × Engine da Build)
 - **Novo `SmartPresetEngineService`:** detecta localmente a geração da GPU (RTX 50/40/30/20/GTX, RX 9000/7000/6000/5000, Intel Arc), VRAM (≤6 GB / 8 GB / 10–12 GB / 16+ GB) e RAM sob clique, cruzando com a engine real de cada build (`Larp-Family` F10 `settings.ini`, `Darner` F1 ou `VIctory-Family`).
