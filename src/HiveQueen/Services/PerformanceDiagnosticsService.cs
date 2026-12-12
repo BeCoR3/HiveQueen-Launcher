@@ -317,10 +317,62 @@ public static class PerformanceDiagnosticsService
 
     private static DiagnosticCheckResult CheckRebarAndPcie(HardwareRigInfo rig, string driverVersion)
     {
-        var rebarState = ProbeRebarHint(rig.GpuVendor);
-        var isNvidiaRtx = string.Equals(rig.GpuVendor, "NVIDIA", StringComparison.OrdinalIgnoreCase) &&
-                          rig.GpuModel.Contains("RTX", StringComparison.OrdinalIgnoreCase);
+        var isNvidia = string.Equals(rig.GpuVendor, "NVIDIA", StringComparison.OrdinalIgnoreCase);
+        var smi = isNvidia ? ProbeNvidiaSmiPcieAndBar1() : null;
 
+        if (smi != null && smi.Bar1TotalMiB > 0)
+        {
+            var rebarOn = smi.Bar1TotalMiB >= 1024;
+            var linkDegraded = smi.LinkWidthMax > 0 && smi.LinkWidthCurrent > 0 &&
+                               smi.LinkWidthCurrent < smi.LinkWidthMax &&
+                               smi.LinkWidthCurrent <= 4;
+
+            var pcieInfo = $"BAR1: {smi.Bar1TotalMiB} MiB · PCIe Link: x{smi.LinkWidthCurrent} (Máx x{smi.LinkWidthMax}) Gen {smi.PcieGenCurrent} (Máx Gen {smi.PcieGenMax}) · Driver: {driverVersion}";
+
+            if (!rebarOn)
+            {
+                return new DiagnosticCheckResult
+                {
+                    Id = "rebar_pcie",
+                    Severity = "CRITICAL",
+                    Category = "BIOS & PCIe",
+                    Title = $"Resizable BAR DESATIVADO (BAR1 travado em {smi.Bar1TotalMiB} MiB)!",
+                    HumanSummary = $"Confirmado direto no driver NVIDIA: o BAR1 está limitado a apenas {smi.Bar1TotalMiB} MiB em vez da VRAM total da placa. Sem Resizable BAR + Above 4G Decoding na BIOS, o streaming do GTA VI engasga e pode derrubar o FPS.",
+                    TechnicalDetail = pcieInfo,
+                    TutorialTitle = "Tutorial Passo a Passo: Ativar ReBAR na BIOS & Checar PCIe",
+                    TutorialSteps = BuildRebarTutorialSteps()
+                };
+            }
+
+            if (linkDegraded)
+            {
+                return new DiagnosticCheckResult
+                {
+                    Id = "rebar_pcie",
+                    Severity = "CRITICAL",
+                    Category = "BIOS & PCIe",
+                    Title = $"Slot PCIe Degradado: x{smi.LinkWidthCurrent} (sua placa suporta x{smi.LinkWidthMax})!",
+                    HumanSummary = $"O Resizable BAR está ATIVO ({smi.Bar1TotalMiB} MiB), MAS o link PCIe está rodando em apenas x{smi.LinkWidthCurrent} (quando deveria ser x{smi.LinkWidthMax}). Isso estrangula a largura de banda e pode causar quedas para 4–7 FPS! Verifique se a placa está no 1º slot PCIe x16 da placa-mãe ou limpe/reencaixe os contatos.",
+                    TechnicalDetail = pcieInfo,
+                    TutorialTitle = "Como corrigir slot PCIe rodando em x1/x4",
+                    TutorialSteps = BuildRebarTutorialSteps()
+                };
+            }
+
+            return new DiagnosticCheckResult
+            {
+                Id = "rebar_pcie",
+                Severity = "OK",
+                Category = "BIOS & PCIe",
+                Title = $"Resizable BAR Ativo ({smi.Bar1TotalMiB / 1024.0:F0} GB BAR1) · PCIe x{smi.LinkWidthCurrent} Gen {smi.PcieGenCurrent}",
+                HumanSummary = $"Confirmado diretamente na GPU NVIDIA: Resizable BAR está ATIVO ({smi.Bar1TotalMiB} MiB mapeados) e o barramento PCIe está saudável em x{smi.LinkWidthCurrent} (Máx x{smi.LinkWidthMax}). Os ports e o jogo já aproveitam esse recurso automaticamente.",
+                TechnicalDetail = pcieInfo,
+                TutorialTitle = "Referência: Conferir ReBAR & PCIe (Painel NVIDIA / BIOS)",
+                TutorialSteps = BuildRebarTutorialSteps()
+            };
+        }
+
+        var rebarState = ProbeRebarHint(rig.GpuVendor);
         if (rebarState == true)
         {
             return new DiagnosticCheckResult
@@ -329,7 +381,7 @@ public static class PerformanceDiagnosticsService
                 Severity = "OK",
                 Category = "BIOS & PCIe",
                 Title = "Resizable BAR (ReBAR) Ativo no Sistema",
-                HumanSummary = "O registro do driver indica suporte/ativação de Resizable BAR. A CPU consegue acessar toda a VRAM da placa sem gargalo de 256 MB.",
+                HumanSummary = "O registro do driver indica Resizable BAR ativo. A CPU consegue acessar toda a VRAM da placa sem gargalo de 256 MB.",
                 TechnicalDetail = $"Vendor: {rig.GpuVendor} · Driver: {driverVersion}",
                 TutorialTitle = "Como confirmar PCIe x16 e ReBAR (GPU-Z / Painel NVIDIA)",
                 TutorialSteps = BuildRebarTutorialSteps()
@@ -339,18 +391,96 @@ public static class PerformanceDiagnosticsService
         return new DiagnosticCheckResult
         {
             Id = "rebar_pcie",
-            Severity = rebarState == false ? "CRITICAL" : "WARN",
+            Severity = rebarState == false ? "CRITICAL" : "INFO",
             Category = "BIOS & PCIe",
             Title = rebarState == false
                 ? "Resizable BAR Desativado — Gargalo Crítico de PCIe!"
-                : "Verifique Resizable BAR (ReBAR) & Velocidade do Slot PCIe",
+                : "Resizable BAR (ReBAR) & Slot PCIe — Verificação Manual",
             HumanSummary = rebarState == false
                 ? "O Resizable BAR parece estar DESATIVADO. Sem ReBAR + Above 4G Decoding, a CPU só transfere 256 MB por vez para a GPU, causando quedas severas de FPS e travamentos em GTA VI."
-                : $"O Windows bloqueia a leitura direta da largura PCIe sem privilégio de driver. {(isNvidiaRtx ? "Em placas RTX 40/50 (como a 5060 Ti), " : "")}ReBAR desligado na BIOS ou placa rodando em PCIe x4/x1 (slot errado ou sujeira) é uma das principais causas de queda para 4–7 FPS!",
-            TechnicalDetail = $"GPU: {rig.GpuModel} · Driver: {driverVersion} · ReBAR registry hint: {(rebarState?.ToString() ?? "Indeterminado (verificar no Painel NVIDIA / GPU-Z)")}",
+                : "Não foi possível ler o tamanho do BAR1 automaticamente nesta GPU/driver. Se no Painel NVIDIA / AMD Adrenalin já aparece 'Sim / Ativado', está tudo certo — os ports já usam ReBAR automaticamente!",
+            TechnicalDetail = $"GPU: {rig.GpuModel} · Driver: {driverVersion} · Leitura direta indisponível",
             TutorialTitle = "Tutorial Passo a Passo: Ativar ReBAR na BIOS & Checar PCIe x16",
             TutorialSteps = BuildRebarTutorialSteps()
         };
+    }
+
+    private sealed record NvidiaSmiPcieInfo(
+        int Bar1TotalMiB,
+        int LinkWidthCurrent,
+        int LinkWidthMax,
+        int PcieGenCurrent,
+        int PcieGenMax);
+
+    private static NvidiaSmiPcieInfo? ProbeNvidiaSmiPcieAndBar1()
+    {
+        try
+        {
+            var smiPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "nvidia-smi.exe");
+            if (!File.Exists(smiPath)) return null;
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = smiPath,
+                Arguments = "-q",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc == null) return null;
+            var output = proc.StandardOutput.ReadToEnd();
+            if (!proc.WaitForExit(3000) || proc.ExitCode != 0 || string.IsNullOrWhiteSpace(output))
+                return null;
+
+            int bar1Total = 0, widthCur = 0, widthMax = 0, genCur = 0, genMax = 0;
+            var section = "";
+
+            foreach (var rawLine in output.Split('\n'))
+            {
+                var line = rawLine.Trim();
+                if (line.Equals("PCIe Generation", StringComparison.OrdinalIgnoreCase)) { section = "gen"; continue; }
+                if (line.Equals("Link Width", StringComparison.OrdinalIgnoreCase)) { section = "width"; continue; }
+                if (line.Equals("BAR1 Memory Usage", StringComparison.OrdinalIgnoreCase)) { section = "bar1"; continue; }
+                if (line.StartsWith("FB Memory Usage", StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith("Bridge Chip", StringComparison.OrdinalIgnoreCase) ||
+                    line.StartsWith("Clocks", StringComparison.OrdinalIgnoreCase))
+                {
+                    section = "";
+                    continue;
+                }
+
+                var colon = line.IndexOf(':');
+                if (colon <= 0) continue;
+                var key = line[..colon].Trim();
+                var val = line[(colon + 1)..].Trim();
+
+                if (section == "bar1" && key.Equals("Total", StringComparison.OrdinalIgnoreCase))
+                    bar1Total = ParseLeadingInt(val);
+                else if (section == "width" && key.Equals("Current", StringComparison.OrdinalIgnoreCase))
+                    widthCur = ParseLeadingInt(val);
+                else if (section == "width" && key.Equals("Max", StringComparison.OrdinalIgnoreCase))
+                    widthMax = ParseLeadingInt(val);
+                else if (section == "gen" && key.Equals("Current", StringComparison.OrdinalIgnoreCase))
+                    genCur = ParseLeadingInt(val);
+                else if (section == "gen" && key.Equals("Max", StringComparison.OrdinalIgnoreCase))
+                    genMax = ParseLeadingInt(val);
+            }
+
+            return bar1Total > 0 ? new NvidiaSmiPcieInfo(bar1Total, widthCur, widthMax, genCur, genMax) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static int ParseLeadingInt(string text)
+    {
+        var digits = new string(text.TakeWhile(char.IsDigit).ToArray());
+        return int.TryParse(digits, out var n) ? n : 0;
     }
 
     private static string BuildRebarTutorialSteps()
