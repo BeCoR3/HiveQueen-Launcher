@@ -239,7 +239,7 @@ public static class OriginSetupService
             var dest = Path.Combine(targetDir, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
 
-            // If replacing an existing locked file in targetDir, rename old -> .old first
+            // If replacing an existing locked file in targetDir, rename old -> unique .old first
             if (File.Exists(dest))
             {
                 try
@@ -247,11 +247,10 @@ public static class OriginSetupService
                     File.Copy(file, dest, overwrite: true);
                     continue;
                 }
-                catch (IOException)
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    var backup = dest + ".old";
-                    try { if (File.Exists(backup)) File.Delete(backup); } catch { /* ignore */ }
-                    File.Move(dest, backup);
+                    var uniqueBackup = $"{dest}.{Guid.NewGuid():N}.old";
+                    File.Move(dest, uniqueBackup, overwrite: true);
                 }
             }
 

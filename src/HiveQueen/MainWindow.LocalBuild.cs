@@ -27,7 +27,9 @@ public partial class MainWindow
         CnfLog("=== Auditoria & Compilação HiveQueen-Larp (Pasta Isolada) ===");
         try
         {
-            var repoDir = await GitSourceService.ResolveOrSyncAsync(rawInput, Paths.HiveQueenLarpSlug, fetchUpdates: false, CnfLog);
+            // Always fetch the latest hardened commit when source is a Git URL so users never compile stale/unpatched code
+            var shouldFetch = GitSourceService.IsGitUrl(rawInput);
+            var repoDir = await GitSourceService.ResolveOrSyncAsync(rawInput, Paths.HiveQueenLarpSlug, fetchUpdates: shouldFetch, CnfLog);
             if (string.IsNullOrWhiteSpace(repoDir) || !Directory.Exists(repoDir) || !File.Exists(Path.Combine(repoDir, "Cargo.toml")))
             {
                 _cnfNote = "Repositório/Cargo.toml não encontrado na origem informada.";

@@ -445,8 +445,8 @@ public partial class MainWindow : Window
     private async void SettingsApplyLauncherUpdate_Click(object sender, RoutedEventArgs e)
     {
         var cur = $"v{LauncherUpdateService.CurrentVersionString}";
-        var meta = ManualReleaseCheckService.LatestLauncherRelease
-                   ?? await ManualReleaseCheckService.FetchLatestMetadataAsync(ManualReleaseCheckService.LauncherRepo, cur);
+        var meta = await ManualReleaseCheckService.FetchLatestMetadataAsync(ManualReleaseCheckService.LauncherRepo, cur)
+                   ?? ManualReleaseCheckService.LatestLauncherRelease;
         if (meta == null)
         {
             LocBox.Show(this, "Could not query the latest Launcher release (check your connection).", "Update Launcher", MessageBoxButton.OK, MessageBoxImage.Warning);

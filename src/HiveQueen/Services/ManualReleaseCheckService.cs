@@ -405,9 +405,27 @@ public static class ManualReleaseCheckService
             }
 
             var extractedRoot = Path.GetDirectoryName(newExe)!;
+            var currentRunDir = LauncherUpdateService.InstallDir;
             OriginSetupService.CopyLauncherDirectory(extractedRoot, targetDir);
 
+            // Prevent version revert bug: if the user launched from a different writable folder than targetDir,
+            // keep both synchronized so neither shortcut nor old folder reopens the previous version!
+            if (!string.Equals(
+                    Path.GetFullPath(currentRunDir).TrimEnd('\\'),
+                    Path.GetFullPath(targetDir).TrimEnd('\\'),
+                    StringComparison.OrdinalIgnoreCase) &&
+                Directory.Exists(currentRunDir) &&
+                Paths.IsDirectoryWritable(currentRunDir))
+            {
+                try { OriginSetupService.CopyLauncherDirectory(extractedRoot, currentRunDir); } catch { /* best-effort */ }
+            }
+
             var installedExe = Path.Combine(targetDir, "HiveQueen.exe");
+            if (File.Exists(OriginSetupService.DesktopShortcutPath) && File.Exists(installedExe))
+            {
+                try { OriginSetupService.CreateDesktopShortcut(installedExe, out _); } catch { /* best-effort */ }
+            }
+
             var restart = LocBox.Show(
                 owner,
                 $"Hive Queen Launcher {meta.Tag} verificado (SHA-256 OK) e atualizado em:\n{targetDir}\n\n" +

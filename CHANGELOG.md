@@ -1,5 +1,15 @@
 ﻿# Changelog — Hive Queen Launcher
 
+## [v2.4.2] - 2026-12-12
+### Correções Críticas
+- **Sincronização Automática Pré-Compilação (`HiveQueen-Larp`):** clicar em **Auditar & Compilar** agora busca automaticamente o último commit corrigido do GitHub (`git fetch` + `git reset --hard FETCH_HEAD` no clone isolado), eliminando falhas silenciosas de `merge --ff-only` e evitando que o usuário precise clicar em *Sanitizar Build* ou recompilar pipelines para receber correções de segurança.
+- **Corrigido Bug do Atualizador do Launcher ("volta pra versão anterior e depois pra nova"):**
+  - `CopyLauncherDirectory` agora captura `UnauthorizedAccessException` além de `IOException` ao substituir `HiveQueen.exe`/`HiveQueen.dll` em uso, usando backups com sufixo único (`*.<guid>.old`).
+  - O atualizador agora sincroniza tanto `C:\GTA 6 ORIGIN\HiveQueen` quanto a pasta atual em execução (caso diferentes) e atualiza o atalho da Área de Trabalho, sempre consultando metadados frescos do GitHub.
+- **Rebaixamento do Darner no Ranking:** removido o destaque positivo do Darner na Home e Sidebar; movido para o **último lugar** entre os ports ativos com aviso transparente dos 33 alertas estáticos no scanner (mantendo **HiveQueen-Larp** como único port em destaque com 0 brechas).
+
+---
+
 ## [v2.4.1] - 2026-12-12
 ### Segurança & Remediação de Instalações Anteriores
 - **Limpeza Automática de Resíduos Legados (`CleanLegacyHardeningArtifacts`):** ao iniciar o launcher e ao atualizar/compilar o `HiveQueen-Larp` ou qualquer port isolado, remove automaticamente scripts `.bat`/`.ps1` inseguros e move quaisquer DLLs proxy/hijack não assinadas (`winmm.dll`, `dxgi.dll`, `version.dll`, `dbghelp.dll`, `wininet.dll`, `winhttp.dll`, `sdl3.dll`, `optiscaler.dll`, `nvapi64.dll`, `_nvngx.dll`) encontradas na raiz da build para `%LOCALAPPDATA%\HiveQueen\Quarantine\` (preservando 100% os saves e DLLs assinadas da Microsoft/NVIDIA/AMD).
