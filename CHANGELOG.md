@@ -1,5 +1,12 @@
 ﻿# Changelog — Hive Queen Launcher
 
+## [v2.4.3] - 2026-12-12
+### Motor de Auto-Preset 1-Clique (Hardware × Engine da Build)
+- **Novo `SmartPresetEngineService`:** detecta localmente a geração da GPU (RTX 50/40/30/20/GTX, RX 9000/7000/6000/5000, Intel Arc), VRAM (≤6 GB / 8 GB / 10–12 GB / 16+ GB) e RAM sob clique, cruzando com a engine real de cada build (`Larp-Family` F10 `settings.ini`, `Darner` F1 ou `VIctory-Family`).
+- **3 Perfis 1-Clique na página de cada build:** **Desempenho (Max FPS)**, **Balanceado (Recomendado)** e **Qualidade (Visual)** — previne gargalos de VRAM em placas de 6–8 GB (`texture_detail` ajustado automaticamente), escolhe `DLSS` vs `FSR` e `FG` compatível com a arquitetura da placa e aplica com backup `.hq.bak` (ou *staged* antes da 1ª execução).
+
+---
+
 ## [v2.4.2] - 2026-12-12
 ### Correções Críticas
 - **Sincronização Automática Pré-Compilação (`HiveQueen-Larp`):** clicar em **Auditar & Compilar** agora busca automaticamente o último commit corrigido do GitHub (`git fetch` + `git reset --hard FETCH_HEAD` no clone isolado), eliminando falhas silenciosas de `merge --ff-only` e evitando que o usuário precise clicar em *Sanitizar Build* ou recompilar pipelines para receber correções de segurança.

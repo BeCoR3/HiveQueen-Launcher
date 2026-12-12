@@ -2002,6 +2002,12 @@
                                         <TextBlock x:Name="CnfInGameHintText" Text="F9: FPS/VRAM · F10: Menu Gráfico" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,4"/>
                                         <CheckBox x:Name="CnfFpsOverlayCheckBox" Content="Ativar Contador de FPS no Jogo" FontSize="11.5" Margin="0,0,0,5"
                                                   Checked="CnfFpsOverlay_Changed" Unchecked="CnfFpsOverlay_Changed"/>
+                                        <WrapPanel Margin="0,2,0,6">
+                                            <TextBlock Text="⚡ Auto-Preset (Seu PC):" FontSize="10.5" FontWeight="Bold" Foreground="#FDE047" VerticalAlignment="Center" Margin="0,0,6,2"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Desempenho" Padding="8,3" FontSize="10.5" Margin="0,0,4,2" ToolTip="Otimiza automaticamente para o máximo de FPS no seu hardware (GPU/VRAM)" Click="CnfSmartPerf_Click"/>
+                                            <Button Style="{StaticResource HoneyPrimaryButton}" Content="Balanceado" Padding="8,3" FontSize="10.5" Margin="0,0,4,2" ToolTip="Equilíbrio recomendado entre FPS e nitidez para o seu hardware" Click="CnfSmartBalanced_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Qualidade" Padding="8,3" FontSize="10.5" Margin="0,0,0,2" ToolTip="Prioriza fidelidade visual mantendo estabilidade na VRAM da sua GPU" Click="CnfSmartQuality_Click"/>
+                                        </WrapPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -2335,6 +2341,12 @@
                                         <TextBlock x:Name="PwInGameHintText" Text="F9: FPS/VRAM · F10: Menu Gráfico" FontSize="11" FontWeight="SemiBold" Foreground="#7DD3FC" Margin="0,0,0,4"/>
                                         <CheckBox x:Name="PwFpsOverlayCheckBox" Content="Ativar Contador de FPS no Jogo" FontSize="11.5" Margin="0,0,0,5"
                                                   Checked="PwFpsOverlay_Changed" Unchecked="PwFpsOverlay_Changed"/>
+                                        <WrapPanel Margin="0,2,0,6">
+                                            <TextBlock Text="⚡ Auto-Preset (Seu PC):" FontSize="10.5" FontWeight="Bold" Foreground="#FDE047" VerticalAlignment="Center" Margin="0,0,6,2"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Desempenho" Padding="8,3" FontSize="10.5" Margin="0,0,4,2" ToolTip="Otimiza automaticamente para o máximo de FPS no seu hardware (GPU/VRAM)" Click="PwSmartPerf_Click"/>
+                                            <Button Style="{StaticResource HoneyPrimaryButton}" Content="Balanceado" Padding="8,3" FontSize="10.5" Margin="0,0,4,2" ToolTip="Equilíbrio recomendado entre FPS e nitidez para o seu hardware" Click="PwSmartBalanced_Click"/>
+                                            <Button Style="{StaticResource SecondaryButton}" Content="Qualidade" Padding="8,3" FontSize="10.5" Margin="0,0,0,2" ToolTip="Prioriza fidelidade visual mantendo estabilidade na VRAM da sua GPU" Click="PwSmartQuality_Click"/>
+                                        </WrapPanel>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
