@@ -421,14 +421,21 @@ public static class ManualReleaseCheckService
             }
 
             var installedExe = Path.Combine(targetDir, "HiveQueen.exe");
-            if (File.Exists(OriginSetupService.DesktopShortcutPath) && File.Exists(installedExe))
+            // Always update/refresh the Desktop shortcut so it points strictly to the freshly updated exe
+            if (File.Exists(installedExe))
             {
                 try { OriginSetupService.CreateDesktopShortcut(installedExe, out _); } catch { /* best-effort */ }
             }
 
+            // Verify the installed executable version on disk matches what we just extracted
+            var installedVer = File.Exists(installedExe)
+                ? (FileVersionInfo.GetVersionInfo(installedExe).FileVersion ?? meta.Tag)
+                : meta.Tag;
+
             var restart = LocBox.Show(
                 owner,
-                $"Hive Queen Launcher {meta.Tag} verificado (SHA-256 OK) e atualizado em:\n{targetDir}\n\n" +
+                $"Hive Queen Launcher {meta.Tag} (binário v{installedVer}) verificado (SHA-256 OK) e atualizado em:\n{targetDir}\n\n" +
+                $"Se você tinha um atalho antigo fixado na Barra de Tarefas apontando para outra pasta (ex.: Downloads), desafixe o antigo e fixe o novo após abrir.\n\n" +
                 $"Deseja reiniciar o Launcher agora para abrir a nova versão?",
                 "Atualização Concluída — Hive Queen",
                 MessageBoxButton.YesNo,

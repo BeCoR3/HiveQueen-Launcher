@@ -31,7 +31,11 @@ public static class OriginSetupService
         return string.Equals(currentDir, canonical, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Deletes leftover *.old files from a previous manual in-place update.</summary>
+    /// <summary>
+    /// Deletes leftover *.old files from a previous manual in-place update, and if running as a Single-File
+    /// HiveQueen.exe, removes any orphaned HiveQueen.dll / .deps.json / .runtimeconfig.json left over from
+    /// older multi-file builds so Windows/.NET can never load a stale DLL version.
+    /// </summary>
     public static void CleanupOldUpdateFiles()
     {
         try
@@ -42,8 +46,31 @@ public static class OriginSetupService
             {
                 try { File.Delete(oldFile); } catch { /* still in use, ignore */ }
             }
+
+            var exePath = Path.Combine(dir, "HiveQueen.exe");
+            if (File.Exists(exePath) && new FileInfo(exePath).Length > 512 * 1024)
+            {
+                RemoveOrphanedMultiFileArtifacts(dir);
+            }
         }
         catch { /* read-only sandbox user, ignore */ }
+    }
+
+    public static void RemoveOrphanedMultiFileArtifacts(string targetDir)
+    {
+        foreach (var staleName in new[] { "HiveQueen.dll", "HiveQueen.deps.json", "HiveQueen.runtimeconfig.json" })
+        {
+            var stalePath = Path.Combine(targetDir, staleName);
+            if (!File.Exists(stalePath)) continue;
+            try
+            {
+                File.Delete(stalePath);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                try { File.Move(stalePath, $"{stalePath}.{Guid.NewGuid():N}.old", overwrite: true); } catch { /* ignore */ }
+            }
+        }
     }
 
     /// <summary>
@@ -223,6 +250,9 @@ public static class OriginSetupService
     {
         Directory.CreateDirectory(targetDir);
 
+        var sourceIsSingleFile = File.Exists(Path.Combine(sourceDir, "HiveQueen.exe")) &&
+                                 !File.Exists(Path.Combine(sourceDir, "HiveQueen.dll"));
+
         foreach (var dir in Directory.EnumerateDirectories(sourceDir, "*", SearchOption.AllDirectories))
         {
             var rel = Path.GetRelativePath(sourceDir, dir);
@@ -239,22 +269,43 @@ public static class OriginSetupService
             var dest = Path.Combine(targetDir, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
 
-            // If replacing an existing locked file in targetDir, rename old -> unique .old first
+            // If replacing an existing locked file in targetDir, rename old -> unique .old first (with retry)
             if (File.Exists(dest))
             {
-                try
+                var copied = false;
+                for (var attempt = 0; attempt < 3 && !copied; attempt++)
                 {
-                    File.Copy(file, dest, overwrite: true);
-                    continue;
+                    try
+                    {
+                        File.Copy(file, dest, overwrite: true);
+                        copied = true;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        try
+                        {
+                            var uniqueBackup = $"{dest}.{Guid.NewGuid():N}.old";
+                            File.Move(dest, uniqueBackup, overwrite: true);
+                            File.Copy(file, dest, overwrite: true);
+                            copied = true;
+                        }
+                        catch when (attempt < 2)
+                        {
+                            Thread.Sleep(250);
+                        }
+                    }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    var uniqueBackup = $"{dest}.{Guid.NewGuid():N}.old";
-                    File.Move(dest, uniqueBackup, overwrite: true);
-                }
+                if (copied) continue;
             }
 
             File.Copy(file, dest, overwrite: true);
+        }
+
+        // If deploying a Single-File build, purge any stale HiveQueen.dll/.deps.json/.runtimeconfig.json
+        // left over from an older multi-file build so .NET can never load mismatched versions.
+        if (sourceIsSingleFile)
+        {
+            RemoveOrphanedMultiFileArtifacts(targetDir);
         }
     }
 

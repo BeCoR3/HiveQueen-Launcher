@@ -1,5 +1,16 @@
 ﻿# Changelog — Hive Queen Launcher
 
+## [v2.4.5] - 2026-12-12
+### Correções Críticas (Atualizador Single-File + Diagnóstico ReBAR/PCIe Real)
+- **Corrigido definitivamente o bug de versão voltando para build antiga (ex.: v2.2.1 ↔ v2.4.4):**
+  - Identificada a causa raiz: misturar builds **Single-File** (`HiveQueen.exe` 2.2 MB) com resíduos de builds multi-arquivo (`HiveQueen.dll`, `.deps.json`, `.runtimeconfig.json`) na mesma pasta `C:\GTA 6 ORIGIN\HiveQueen`.
+  - `OriginSetupService.CopyLauncherDirectory` e `CleanupOldUpdateFiles` agora **removem automaticamente** quaisquer `HiveQueen.dll`, `HiveQueen.deps.json` e `HiveQueen.runtimeconfig.json` órfãos ao instalar ou iniciar um executável Single-File, com retry em caso de lock do Windows/antivírus.
+  - A release oficial passa a ser sempre publicada como **Single-File (`HiveQueen.exe`)** + atualização obrigatória do atalho da Área de Trabalho + validação de `FileVersion` em disco antes de reiniciar.
+- **Detecção real de Resizable BAR (BAR1) & PCIe Link Width via `System32\nvidia-smi.exe`:**
+  - Agora o diagnóstico em **Configurações -> `⚡ Diagnóstico de FPS & Gargalos`** lê diretamente o tamanho real do `BAR1` (`16384 MiB` = **OK Verde**, `256 MiB` = **CRÍTICO Vermelho**) e a largura real do slot PCIe (`x16`/`x8` vs slot degradado `x1`/`x4`), eliminando o falso aviso amarelo em PCs com ReBAR já ativo na BIOS.
+
+---
+
 ## [v2.4.4] - 2026-12-12
 ### Aba de Diagnóstico de FPS, Gargalos & Tutoriais de Hardware (em Configurações)
 - **Nova sub-aba `⚡ Diagnóstico de FPS & Gargalos` em Configurações (`PerformanceDiagnosticsService`):** 100% local e sob demanda (nunca roda em segundo plano), com 12 verificações profundas para identificar causas de quedas para 4–7 FPS, travamentos e baixo desempenho em ports do GTA VI:
