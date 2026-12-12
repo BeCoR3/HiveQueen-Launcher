@@ -67,6 +67,6 @@ O executável compilado fica em `src\HiveQueen\bin\Release\net8.0-windows\HiveQu
 ---
 
 ## Créditos e Licença
-* **Licença e histórico:** Distribuído sob a GNU General Public License v2.0 (`GPL-2.0-only`) — veja [`LICENSE`](LICENSE) e o histórico Git para atribuição completa de commits anteriores.
-* **Licença:** GNU General Public License v2.0 (`GPL-2.0-only`) — veja [`LICENSE`](LICENSE).
-* **Principais mudanças do fork Hive Queen:** Interface viva Dark Cyber-Hive (EN / PT-BR), scanner de brechas pré-build, manifesto SHA-256, isolamento total por port, ranking PortWatch VI integrado, cofre de saves compartilhado, instalador oficial de toolchain (Winget) e componentes NVIDIA Authenticode, base `C:\GTA 6 ORIGIN` com atalho nativo COM e atualizador manual verificado por SHA-256.
+* **Licença:** Distribuído sob a GNU General Public License v2.0 (`GPL-2.0-only`) — veja [`LICENSE`](LICENSE).
+* **Agradecimento & Independência:** Agradecemos aos autores do projeto open-source **AmericasLauncher** (`GPL-2.0-only`) pela inspiração inicial e pela base mais antiga sobre a qual este repositório foi iniciado (com histórico Git preservado). O **Hive Queen Launcher** é um projeto **totalmente independente**, sem vínculo ou afiliação com o AmericasLauncher, tendo seguido um caminho próprio (~70% de código novo/reescrito) focado em segurança, auditoria pré-build, quarentena, isolamento total entre ports e sanitização.
+* **Principais recursos do Hive Queen Launcher:** Interface Dark Cyber-Hive (EN / PT-BR), scanner de brechas pré-build, neutralização automática de scripts `.bat`/`.ps1` inseguros, botão **Sanitizar Build**, manifesto SHA-256, isolamento total por port, ranking PortWatch VI integrado com **Darner (TrustNo1)** no topo e quarentena de builds sob revisão, cofre de saves compartilhado, instalador oficial de toolchain (Winget) e componentes NVIDIA Authenticode.
