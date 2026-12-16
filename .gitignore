@@ -10,3 +10,8 @@ dlss/
 streamline/
 config.json
 security-manifest.json
+docs/ANTIGRAVITY-REVIEW-*.md
+docs/PROJECT_CONTEXT.md
+docs/PROMPT_HISTORY.md
+docs/AI_HANDOFF_GUIDE.md
+AGENTS.md

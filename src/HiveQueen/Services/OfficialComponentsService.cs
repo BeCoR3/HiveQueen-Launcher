@@ -11,16 +11,21 @@ public sealed record OfficialComponentStatus(
     bool HasDlss,
     bool HasDlssG,
     bool HasStreamline,
-    int StreamlineDllCount)
+    int StreamlineDllCount,
+    bool HasAgilityD3D12 = false,
+    bool HasAmdFsr = false)
 {
     public string Summary =>
         $"DLSS: {(HasDlss ? "OK" : "Ausente")}  ·  DLSS-G (FG): {(HasDlssG ? "OK" : "Ausente")}  ·  Streamline: {(HasStreamline ? $"OK ({StreamlineDllCount} DLLs)" : "Ausente")}";
+
+    public string FullSdkSummary =>
+        $"D3D12 (1.620): {(HasAgilityD3D12 ? "OK" : "Ausente")}  ·  AMD FSR: {(HasAmdFsr ? "OK" : "Ausente")}  ·  DLSS: {(HasDlss ? "OK" : "Ausente")}  ·  Streamline: {(HasStreamline ? $"OK ({StreamlineDllCount})" : "Ausente")}";
 }
 
 /// <summary>
 /// Transparent, opt-in official component installer for each port's isolated runtime folder
-/// (e.g. %LOCALAPPDATA%\CNF-Larp\dlss\ and streamline\).
-/// Every single DLL is Authenticode-verified (NVIDIA Corporation or Microsoft WHQL) before deployment.
+/// (e.g. %LOCALAPPDATA%\HiveQueen\Ports\&lt;slug&gt;\{D3D12,fsr,dlss,streamline}\).
+/// Every single DLL is Authenticode-verified (Microsoft / AMD / NVIDIA / WHQL) + SHA-256 checked before deployment.
 /// </summary>
 public static class OfficialComponentsService
 {
@@ -29,6 +34,17 @@ public static class OfficialComponentsService
 
     private const string StreamlineApiUrl =
         "https://api.github.com/repos/NVIDIAGameWorks/Streamline/releases/latest";
+
+    private const string AmdFfxCommit = "7539ae8b6568ad29ed78a753404351daf3b5cca7";
+    private const string AmdFfxBaseUrl =
+        $"https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/{AmdFfxCommit}/Kits/FidelityFX/signedbin";
+
+    private static readonly (string FileName, string Sha256)[] AmdFsrSignedDlls =
+    [
+        ("amd_fidelityfx_loader_dx12.dll", "e2191d3c0828be45eb8affd4e3ec0378f2293adc345b772a7170edcf3b021ecb"),
+        ("amd_fidelityfx_upscaler_dx12.dll", "aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace"),
+        ("amd_fidelityfx_framegeneration_dx12.dll", "e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6")
+    ];
 
     private static readonly string[] StreamlineDlls =
     [
@@ -44,10 +60,110 @@ public static class OfficialComponentsService
     {
         var dlssDir = Path.Combine(runtimeDir, "dlss");
         var slDir = Path.Combine(runtimeDir, "streamline");
+        var d3d12Dir = Path.Combine(runtimeDir, "D3D12");
+        var fsrDir = Path.Combine(runtimeDir, "fsr");
         var hasDlss = File.Exists(Path.Combine(dlssDir, "nvngx_dlss.dll"));
         var hasDlssG = File.Exists(Path.Combine(dlssDir, "nvngx_dlssg.dll"));
         var slCount = StreamlineDlls.Count(d => File.Exists(Path.Combine(slDir, d)));
-        return new OfficialComponentStatus(hasDlss, hasDlssG, slCount >= 5, slCount);
+        var hasD3D12 = File.Exists(Path.Combine(d3d12Dir, "D3D12Core.dll"));
+        var hasFsr = AmdFsrSignedDlls.All(item => File.Exists(Path.Combine(fsrDir, item.FileName)));
+        return new OfficialComponentStatus(hasDlss, hasDlssG, slCount >= 5, slCount, hasD3D12, hasFsr);
+    }
+
+    private static bool VerifyAmdOrWhql(string dllPath, string expectedSha256, Action<string> log)
+    {
+        var actualSha = SecurityService.ComputeSha256(dllPath);
+        if (!string.Equals(actualSha, expectedSha256, StringComparison.OrdinalIgnoreCase))
+        {
+            try { File.Delete(dllPath); } catch { /* ignore */ }
+            log($"[BLOQUEADO] SHA-256 divergente em {Path.GetFileName(dllPath)} (obtido {actualSha[..12]}..., esperado {expectedSha256[..12]}...) — descartado.");
+            return false;
+        }
+
+        var (isValid, status, signer) = SecurityService.CheckAuthenticode(dllPath);
+        var ok = isValid &&
+                 (signer.Contains("Advanced Micro Devices", StringComparison.OrdinalIgnoreCase) ||
+                  signer.Contains("AMD", StringComparison.OrdinalIgnoreCase) ||
+                  signer.Contains("Microsoft Windows Hardware Compatibility Publisher", StringComparison.OrdinalIgnoreCase));
+        log($"[AUTHENTICODE+SHA256] {Path.GetFileName(dllPath)} -> {status} ({signer}) [SHA-256 OK]");
+        if (!ok)
+        {
+            try { File.Delete(dllPath); } catch { /* ignore */ }
+            log($"[BLOQUEADO] Assinatura Authenticode AMD inválida em {Path.GetFileName(dllPath)} — arquivo descartado.");
+        }
+        return ok;
+    }
+
+    /// <summary>Installs official Microsoft D3D12 Agility SDK 1.620.2 (D3D12Core.dll, d3d12SDKLayers.dll) into &lt;runtimeDir&gt;\D3D12\.</summary>
+    public static Task<bool> InstallAgilityD3D12Async(Window owner, string runtimeDir, Action<string> log, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(runtimeDir);
+        return AgilityService.InstallRuntimeToDirAsync(runtimeDir, log, ct);
+    }
+
+    /// <summary>Installs official AMD-signed FidelityFX SDK 2.4.0 DLLs (FSR 3.1 / FSR 4 + Frame Gen) into &lt;runtimeDir&gt;\fsr\.</summary>
+    public static async Task<bool> InstallAmdFsrAsync(Window owner, string runtimeDir, Action<string> log, CancellationToken ct = default)
+    {
+        var fsrDir = Path.Combine(runtimeDir, "fsr");
+        var confirmed = SecurityService.ShowTransparencyDialog(
+            owner,
+            "Instalar AMD FidelityFX SDK Oficial (FSR 3.1 / FSR 4 + Frame Gen)",
+            $"https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/{AmdFfxCommit[..10]}/Kits/FidelityFX/signedbin",
+            AmdFsrSignedDlls.Select(d => d.FileName),
+            fsrDir,
+            "Validação dupla obrigatória: SHA-256 exato + Assinatura Digital Authenticode Win32 (Advanced Micro Devices, Inc.). Qualquer DLL sem assinatura AMD oficial é descartada.");
+        if (!confirmed) return false;
+
+        Directory.CreateDirectory(fsrDir);
+        var tempDir = Path.Combine(Path.GetTempPath(), "hq-fsr-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(4) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("HiveQueenLauncher/2.4");
+
+            foreach (var (fileName, expectedSha) in AmdFsrSignedDlls)
+            {
+                var destPath = Path.Combine(fsrDir, fileName);
+                if (File.Exists(destPath) && VerifyAmdOrWhql(destPath, expectedSha, log))
+                {
+                    log($"[FSR] Já instalado e verificado: {fileName}");
+                    continue;
+                }
+
+                var tmpPath = Path.Combine(tempDir, fileName);
+                var cachedPath = Path.Combine(Paths.SharedToolsDir, "OfficialComponents", "fsr", fileName);
+                var downloaded = false;
+                try
+                {
+                    var url = $"{AmdFfxBaseUrl}/{fileName}";
+                    log($"[FSR] Baixando {fileName} oficial de GPUOpen-LibrariesAndSDKs/FidelityFX-SDK...");
+                    await using var s = await http.GetStreamAsync(url, ct);
+                    await using var fs = File.Create(tmpPath);
+                    await s.CopyToAsync(fs, ct);
+                    downloaded = true;
+                }
+                catch (Exception ex) when (File.Exists(cachedPath))
+                {
+                    log($"[OFFLINE][FSR] Sem conexão ({ex.GetType().Name}); usando cache local assinado: {cachedPath}");
+                    File.Copy(cachedPath, tmpPath, overwrite: true);
+                    downloaded = true;
+                }
+
+                if (!downloaded || !VerifyAmdOrWhql(tmpPath, expectedSha, log))
+                    return false;
+
+                File.Copy(tmpPath, destPath, overwrite: true);
+                log($"[OK] Instalado: {destPath}");
+            }
+
+            log($"[OK] AMD FidelityFX SDK oficial (FSR 3.1/4 + FrameGen) instalado e validado em {fsrDir}.");
+            return true;
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, recursive: true); } catch { /* ignore */ }
+        }
     }
 
     private static bool VerifyNvidiaOrWhql(string dllPath, Action<string> log)

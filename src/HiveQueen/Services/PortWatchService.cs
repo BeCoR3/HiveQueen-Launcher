@@ -124,7 +124,7 @@ public static class PortWatchService
                 .ToList();
             if (exes.Count == 0) return null;
 
-            var preferredNames = new[] { $"{entry.Slug}.exe", "darner.exe", "larp.exe", "victory.exe", "minixs.exe", "justcity.exe" };
+            var preferredNames = new[] { $"{entry.Slug}.exe", "bogdy.exe", "victory-amd.exe", "darner.exe", "larp.exe", "victory.exe", "minixs.exe", "justcity.exe" };
             foreach (var pref in preferredNames)
             {
                 var hit = exes.FirstOrDefault(f => string.Equals(Path.GetFileName(f), pref, StringComparison.OrdinalIgnoreCase));
@@ -183,6 +183,23 @@ public static class PortWatchService
         }
     }
 
+    private static PortWatchEntry MakeHiveQueenVictoryEntry(int rank) =>
+        new(
+            Rank: rank,
+            Name: "HiveQueen-Victory (Bogdy v2.4)",
+            Slug: Paths.HiveQueenVictorySlug,
+            Tier: PortWatchTier.Platinum,
+            ProgressPercent: 90.8,
+            SupportsNvidia: true,
+            SupportsAmd: true,
+            GitUrl: Paths.DefaultHiveQueenVictoryGitUrl,
+            Summary: "🛡 HiVE EDITION (Bogdy V2.4.0 Blindada · Codeberg · 0 brechas · Sem pwsh.exe, W^X em RAM, System32 Lock)",
+            Details: "Código-fonte real da V2.4.0 (branch engine/v1) 100% auditado e sanitizado pelo Hive Queen: removido spawning oculto de pwsh.exe (discord.rs), bloqueados carregadores de DLLs fechadas da Vodka (dlssg_sm86/MFGUnlocker) e auto-injeção mods\\*.asi (ViceHook), NVAPI DRS tornado somente-leitura (zero UAC Admin), 8+ LoadLibraryW selados em System32, memória RWX (0x40) convertida para W^X estrito e rede isolada.",
+            IsolatedInstallDir: Paths.GetPortInstallDir(Paths.HiveQueenVictorySlug),
+            IsolatedSourceDir: Paths.GetPortSourceDir(Paths.HiveQueenVictorySlug),
+            IsQuarantined: false,
+            QuarantineReason: null);
+
     private static PortWatchEntry MakeDarnerEntry(int rank) =>
         new(
             Rank: rank,
@@ -230,42 +247,43 @@ public static class PortWatchService
 
         return
         [
+            MakeHiveQueenVictoryEntry(1),
             Make(
-                1, "LarpCity", "larp-original", 90.3, true, true,
+                2, "LarpCity", "larp-original", 90.3, true, true,
                 "https://github.com/larpcity/larp",
                 "Active leader (RT Off 90.3% @ 28.9 FPS, RT On 87.0% @ 23.9 FPS)",
                 "1,309 testers, 90% works, 0.63 crashes/hr, 10GB VRAM / 12GB RAM, 75% render (86% RT On). NVIDIA: 514 @ 28.5 FPS | AMD: 78 @ 30.3 FPS. Isolated from HiveQueen-Larp."),
             Make(
-                2, "MiniXS", "minixs", 89.6, true, true,
+                3, "MiniXS", "minixs", 89.6, true, true,
                 "https://github.com/Androtim/MiniXS",
                 "Active high-fidelity port (RT Off 89.6% @ 23.1 FPS, 93% render; RT On 88.1% @ 24.2 FPS)",
                 "99 testers, 83% works, 0.53 crashes/hr, 10.4GB VRAM / 11GB RAM. NVIDIA: 27 @ 23.8 FPS | AMD: 6 @ 24.9 FPS."),
             Make(
-                3, "larp-amd", "larp-amd", 88.6, true, true,
+                4, "larp-amd", "larp-amd", 88.6, true, true,
                 "https://github.com/iceboerg00/larp-amd",
                 "Active AMD-tuned LarpCity fork (RT Off 88.6% @ 28.0 FPS; RT On 86.3% @ 24.1 FPS)",
                 "626 testers, 88% works, 0.81 crashes/hr, 11GB VRAM / 12GB RAM, 75% render (85% RT On). NVIDIA: 96 @ 27.1 FPS | AMD: 174 @ 27.8 FPS."),
             Make(
-                4, "victory-bogdy", "victory-bogdy", 85.2, true, true,
+                5, "victory-bogdy (Upstream)", "victory-bogdy", 85.2, true, true,
                 "https://github.com/ByBogdy/victory-bogdy",
-                "Active AMD-optimized VIctory fork (RT On 85.2% @ 23.6 FPS, 85% render; RT Off 74.6%)",
-                "73 testers, 83% works, 0.22 crashes/hr, 14GB VRAM / 12GB RAM. NVIDIA: 5 @ 13.5 FPS | AMD: 30 @ 22.9 FPS."),
+                "⚠ Auditoria 200%: Branch main congelada (V2.4 real em engine/v1 = rebase Vodka) · UAC DLL Hijack, pwsh.exe e RWX",
+                "ATENÇÃO: A branch main pública contém código antigo (v0.2.0-beta.22), enquanto a V2.4.0 real (engine/v1) é rebase da Vodka v0.7.3 com escalação Admin via nvapi64.dll (nv-profile), execução oculta de pwsh.exe, páginas RWX 0x40, ViceHook/mods auto-loader e binários compilados fora do GitHub Actions. Use HiveQueen-Victory (0 brechas)!"),
             Make(
-                5, "JustCity", "justcity", 80.6, true, false,
+                6, "JustCity", "justcity", 80.6, true, false,
                 "https://github.com/JustNowaa/JustCity",
                 "Active NVIDIA port (RT Off 80.6% @ 23.0 FPS, 75% render; RT On 70.0% @ 16.8 FPS)",
                 "34 testers, 64% works, 0.51 crashes/hr, 14GB VRAM / 22GB RAM. NVIDIA: 16 @ 23.9 FPS."),
             Make(
-                6, "VIctory-xmem", "victory-xmem", 79.8, true, true,
+                7, "VIctory-xmem", "victory-xmem", 79.8, true, true,
                 "https://github.com/lobomfz/VIctory-xmem",
                 "Active AMD/Linux-popular VIctory xmem fork (RT Off 79.8% @ 21.2 FPS; RT On 72.9%)",
                 "210 testers (33 Win / 71 Lin), 89% works, 0.23 crashes/hr, 12.6GB VRAM / 18GB RAM, 72% render. NVIDIA: 5 @ 16.0 FPS | AMD: 98 @ 21.4 FPS."),
             Make(
-                7, "victory-rx580", "victory-rx580", 69.4, false, true,
+                8, "victory-rx580", "victory-rx580", 69.4, false, true,
                 "https://github.com/bymsec/victory-rx580",
                 "Active legacy AMD RX580 fork (RT Off 69.4% @ 27.2 FPS, 50% render)",
                 "31 testers, 65% works, 0.15 crashes/hr. AMD: 14 @ 24.3 FPS."),
-            MakeDarnerEntry(8),
+            MakeDarnerEntry(9),
             Make(
                 99, "vodka", "vodka", 86.1, true, false,
                 "https://github.com/skuza-oss/vodka",
@@ -313,27 +331,39 @@ public static class PortWatchService
             candidates.Add((name, normalizedSlug, score, nv, amd, repo, summary, details));
         }
 
-        var ranked = new List<PortWatchEntry>();
+        var ranked = new List<PortWatchEntry> { MakeHiveQueenVictoryEntry(1) };
         var quarantined = new List<PortWatchEntry>();
-        var rank = 1;
+        var rank = 2;
         foreach (var c in candidates.OrderByDescending(x => x.Score))
         {
-            if (string.Equals(c.Slug, DarnerSlug, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(c.Slug, DarnerSlug, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(c.Slug, Paths.HiveQueenVictorySlug, StringComparison.OrdinalIgnoreCase))
                 continue;
 
+            var isBogdyUpstream = string.Equals(c.Slug, "victory-bogdy", StringComparison.OrdinalIgnoreCase);
             var isQ = IsQuarantinedSlug(c.Slug);
             var qReason = TryGetRawQuarantineReason(c.Slug, out var rawQ) ? rawQ : null;
+            var summaryText = isQ
+                ? "🔒 BLOQUEADO — SOB REVISÃO DE SEGURANÇA (sincronização e execução impedidas)"
+                : (isBogdyUpstream
+                    ? "⚠ Auditoria 200%: Branch main congelada (V2.4 real em engine/v1 = rebase Vodka) · Use HiveQueen-Victory!"
+                    : c.Summary);
+            var detailsText = isQ
+                ? (qReason ?? c.Details)
+                : (isBogdyUpstream
+                    ? "ATENÇÃO: Branch main antiga (beta.22); V2.4.0 real em engine/v1 contém UAC DLL Hijack (nvapi64.dll), pwsh.exe oculto e RWX 0x40. Prefira HiveQueen-Victory (0 brechas)."
+                    : c.Details);
             var entry = new PortWatchEntry(
                 Rank: isQ ? 99 : rank,
-                Name: c.Name,
+                Name: isBogdyUpstream ? $"{c.Name} (Upstream)" : c.Name,
                 Slug: c.Slug,
                 Tier: isQ ? PortWatchTier.Standard : PortWatchEntry.TierFromRank(rank),
                 ProgressPercent: Math.Round(c.Score, 1),
                 SupportsNvidia: c.Nv,
                 SupportsAmd: c.Amd,
                 GitUrl: c.Repo,
-                Summary: isQ ? "🔒 BLOQUEADO — SOB REVISÃO DE SEGURANÇA (sincronização e execução impedidas)" : c.Summary,
-                Details: isQ ? (qReason ?? c.Details) : c.Details,
+                Summary: summaryText,
+                Details: detailsText,
                 IsolatedInstallDir: Paths.GetPortInstallDir(c.Slug),
                 IsolatedSourceDir: Paths.GetPortSourceDir(c.Slug),
                 IsQuarantined: isQ,

@@ -455,6 +455,11 @@ public partial class MainWindow
         if (!string.IsNullOrWhiteSpace(requestedPackage))
             return requestedPackage;
 
+        // If the repo has apps\bogdy\Cargo.toml (HiveQueen-Victory-Bogdy / VIctory Bogdy V2.4 workspace layout),
+        // target "-p bogdy" directly.
+        if (File.Exists(Path.Combine(repoDir, "apps", "bogdy", "Cargo.toml")))
+            return "bogdy";
+
         // If the repo has apps\darner\Cargo.toml (TrustNo1/Darner workspace layout),
         // target "-p darner" directly.
         if (File.Exists(Path.Combine(repoDir, "apps", "darner", "Cargo.toml")))
@@ -494,6 +499,8 @@ public partial class MainWindow
             preferredPackage ?? "",
             portSlug,
             cleanSlug,
+            "bogdy",
+            "victory-amd",
             "darner",
             "larp",
             "minixs",

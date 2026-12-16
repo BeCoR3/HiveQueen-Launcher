@@ -12,7 +12,7 @@ namespace HiveQueen;
 /// <summary>
 /// Offline-hardened CNF-Larp management: remote zip downloads and community patch downloaders
 /// are completely removed. Compiles locally from C:\CNF-Larp, pins SHA-256 in security-manifest.json,
-/// verifies SHA-256 + third-party DLLs before launch, and runs series-s.cmd / series-x.cmd.
+/// verifies SHA-256 + third-party DLLs before launch, and runs larp.exe directly (no .cmd/.ps1).
 /// </summary>
 public partial class MainWindow
 {
@@ -664,6 +664,10 @@ public partial class MainWindow
             env["LARP_PIPELINE_HOLD_PRIORITY"] = "normal";
         if (Environment.GetEnvironmentVariable("LARP_PRELOAD_THREADS") == null)
             env["LARP_PRELOAD_THREADS"] = threads.ToString();
+        if (Environment.GetEnvironmentVariable("BOGDY_PIPELINE_HOLD_PRIORITY") == null)
+            env["BOGDY_PIPELINE_HOLD_PRIORITY"] = "normal";
+        if (Environment.GetEnvironmentVariable("BOGDY_PRELOAD_THREADS") == null)
+            env["BOGDY_PRELOAD_THREADS"] = threads.ToString();
         log($"[PIPELINES] Turbo: {threads} workers (CPU {logical} / RAM {ramGib} GB), prioridade normal durante o carregamento.");
     }
 

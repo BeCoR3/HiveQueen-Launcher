@@ -201,6 +201,26 @@ public static class GitSourceService
                     ct);
                 if (rc != 0)
                 {
+                    if (string.Equals(portKey, Paths.HiveQueenLarpSlug, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var localFallback = Paths.ResolveOriginPath("HiveQueen-CNF-Fork");
+                        if (File.Exists(Path.Combine(localFallback, "Cargo.toml")))
+                        {
+                            log($"[FALLBACK][LOCAL] Repositório remoto indisponível (DMCA/offline); usando fork local blindado: {localFallback}");
+                            MirrorRepoWithoutTarget(localFallback, targetDir);
+                            return targetDir;
+                        }
+                    }
+                    if (string.Equals(portKey, Paths.HiveQueenVictorySlug, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var localFallback = Paths.HiveQueenVictorySourceDir;
+                        if (File.Exists(Path.Combine(localFallback, "Cargo.toml")))
+                        {
+                            log($"[FALLBACK][LOCAL] Repositório Codeberg indisponível/offline; usando fonte local blindada: {localFallback}");
+                            MirrorRepoWithoutTarget(localFallback, targetDir);
+                            return targetDir;
+                        }
+                    }
                     log($"[ERROR][GIT] git clone failed (exit code {rc}). Check internet connection and URL.");
                     return null;
                 }

@@ -903,12 +903,75 @@
                         </RadioButton>
                     </StackPanel>
 
-                    <!-- FEATURED TOP PORTS: HiveQueen-Larp & Darner -->
+                    <!-- FEATURED TOP PORTS: HiveQueen-Victory (Bogdy v2.4) & HiveQueen-Larp -->
                     <StackPanel Grid.Row="2" Margin="0,0,0,8">
                         <TextBlock Text="PORTS EM DESTAQUE"
                                    FontSize="9.5" FontWeight="Bold" Foreground="#FBBF24"
                                    Margin="6,0,0,4"/>
+
+                        <!-- #1 TOP FEATURED: HIVEQUEEN-VICTORY (BOGDY V2.4 HARDENED) -->
+                        <Border x:Name="FeaturedVictoryContainer"
+                                Margin="0,0,0,6" CornerRadius="11" Padding="6,5" BorderThickness="1.5" BorderBrush="#38BDF8"
+                                Effect="{StaticResource CyanGlow}">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#162E44" Offset="0"/>
+                                    <GradientStop Color="#101D2D" Offset="0.6"/>
+                                    <GradientStop Color="#132539" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Background="Transparent" BorderThickness="0" Padding="4,3"
+                                        HorizontalContentAlignment="Stretch" Cursor="Hand"
+                                        Click="OpenVictoryNav_Click">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Path Grid.Column="0"
+                                              Data="M12,2 L4,5 V11 C4,16.5 7.4,21.5 12,23 C16.6,21.5 20,16.5 20,11 V5 Z"
+                                              Width="16" Height="16" Stretch="Uniform"
+                                              Stroke="#7DD3FC" StrokeThickness="2" Fill="#3338BDF8"
+                                              Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="HiveQueen-Victory"
+                                                       FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                       FontSize="13.5" FontWeight="Bold"
+                                                       Foreground="#E0F2FE"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="Bogdy v2.4 · 0 Brechas"
+                                                       FontSize="9.5" Foreground="#7DD3FC"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,4,0">
+                                            <Border x:Name="VictorySidebarStarBadge" Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="5" Padding="5,1" Margin="0,0,4,0">
+                                                <TextBlock x:Name="VictorySidebarStarText" Text="★ —" FontSize="9" FontWeight="Bold" Foreground="#FDE047"/>
+                                            </Border>
+                                            <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="4,1">
+                                                <TextBlock Text="NV/AMD" FontSize="8" FontWeight="Bold" Foreground="#4ADE80"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                                <Button Grid.Column="1" Style="{StaticResource CompactIconButton}"
+                                        VerticalAlignment="Center" Margin="2,0,0,0"
+                                        ToolTip="Abrir pasta fonte blindada: C:\GTA 6 ORIGIN\HiveQueen-Victory-Bogdy"
+                                        Click="VictoryFeaturedSource_Click">
+                                    <Path Data="M3,7 V19 A2,2 0 0 0 5,21 H19 A2,2 0 0 0 21,19 V9 A2,2 0 0 0 19,7 H11 L9,5 H5 A2,2 0 0 0 3,7 Z"
+                                          Width="12" Height="12" Stretch="Uniform"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.8" Fill="Transparent"/>
+                                </Button>
+                            </Grid>
+                        </Border>
+
                         <Border x:Name="FeaturedLarpContainer"
+                                Visibility="Collapsed"
                                 CornerRadius="11"
                                 BorderThickness="1.5"
                                 ClipToBounds="True"
@@ -1460,8 +1523,62 @@
                             </Grid>
                         </Border>
 
-                        <!-- FEATURED PORT CARD: HiveQueen-Larp -->
-                        <Border Background="#E0141824" BorderBrush="#F59E0B" BorderThickness="1.6" CornerRadius="16" Padding="20,16" Margin="0,0,0,14" Effect="{StaticResource CardShadow}">
+                        <!-- #1 FEATURED HERO CARD: HiveQueen-Victory (Bogdy v2.4) -->
+                        <Border BorderBrush="#38BDF8" BorderThickness="1.6" CornerRadius="16" Padding="20,16" Margin="0,0,0,14" Effect="{StaticResource CardShadow}">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#E813263A" Offset="0"/>
+                                    <GradientStop Color="#E80D1624" Offset="0.6"/>
+                                    <GradientStop Color="#E8112033" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                        <Path Data="M12,2 L4,5 V11 C4,16.5 7.4,21.5 12,23 C16.6,21.5 20,16.5 20,11 V5 Z"
+                                              Width="18" Height="18" Stretch="Uniform"
+                                              Stroke="#7DD3FC" StrokeThickness="2" Fill="#3338BDF8"
+                                              Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="HIVEQUEEN-VICTORY (BOGDY V2.4)"
+                                                   FontFamily="Bahnschrift, Segoe UI Variable Display, Segoe UI"
+                                                   FontSize="19" FontWeight="Bold" Foreground="#E0F2FE" VerticalAlignment="Center"/>
+                                        <Border Background="#2638BDF8" BorderBrush="#7DD3FC" BorderThickness="1" CornerRadius="5" Padding="7,1.5" Margin="10,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock Text="TOPO · 0 BRECHAS" FontSize="9.5" FontWeight="Bold" Foreground="#E0F2FE"/>
+                                        </Border>
+                                        <Border x:Name="HomeVictoryStarBadge" Background="#2BF59E0B" BorderBrush="#FBBF24" BorderThickness="1" CornerRadius="6" Padding="7,1.5" Margin="0,0,6,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="HomeVictoryStarText" Text="★ —" FontSize="10" FontWeight="Bold" Foreground="#FDE047"/>
+                                        </Border>
+                                        <Border Background="#2216A34A" BorderBrush="#22C55E" BorderThickness="1" CornerRadius="4" Padding="5,1" Margin="0,0,4,0" VerticalAlignment="Center">
+                                            <TextBlock Text="NV" FontSize="9.5" FontWeight="Bold" Foreground="#4ADE80"/>
+                                        </Border>
+                                        <Border Background="#22DC2626" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="4" Padding="5,1" VerticalAlignment="Center">
+                                            <TextBlock Text="AMD" FontSize="9.5" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="Edição Blindada V2.4.0 (engine/v1): trava exclusiva com o Hive Queen Launcher, 0 DLLs fechadas, SDKs oficiais (D3D12 1.620 · AMD FSR 3.1/4 · NVIDIA DLSS/Streamline), NV Profile, HDR10, MFG e W^X em RAM."
+                                               FontSize="12.5" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="HomeVictoryStatusText" FontFamily="Consolas" FontSize="11.5" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <WrapPanel HorizontalAlignment="Right" Margin="0,0,0,6">
+                                        <Button Style="{StaticResource HoneyPlayButton}" Content="Jogar Series X" Padding="16,9" Margin="0,0,8,0" Click="HomePlayVictoryX_Click"/>
+                                        <Button Style="{StaticResource HoneyPrimaryButton}" Content="Jogar Series S" Padding="14,9" Click="HomePlayVictoryS_Click"/>
+                                    </WrapPanel>
+                                    <WrapPanel HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Presets de FPS" Padding="12,6" Margin="0,0,8,0" Click="HomeVictoryPresets_Click"/>
+                                        <Button Style="{StaticResource HoneyPrimaryButton}" Content="Ajustes, SDKs &amp; Compilar" Padding="12,6" Margin="0,0,8,0" Click="OpenVictoryNav_Click"/>
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Fonte" Padding="12,6" ToolTip="Abrir C:\GTA 6 ORIGIN\HiveQueen-Victory-Bogdy" Click="VictoryFeaturedSource_Click"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- FEATURED PORT CARD: HiveQueen-Larp (hidden while GitHub fork is offline due to DMCA) -->
+                        <Border Visibility="Collapsed" Background="#E0141824" BorderBrush="#F59E0B" BorderThickness="1.6" CornerRadius="16" Padding="20,16" Margin="0,0,0,14" Effect="{StaticResource CardShadow}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
@@ -2299,6 +2416,7 @@
                                         <Button x:Name="PwStopButton" Style="{StaticResource DangerButton}" Content="Stop" Padding="12,9" Margin="0,0,14,4" IsEnabled="False" Click="PwStop_Click"/>
                                         <Button x:Name="PwGitSyncButton" Style="{StaticResource SecondaryButton}" Content="Git Sync (Clone/Fetch)" Padding="12,9" Margin="0,0,8,4" Click="PwGitSync_Click"/>
                                         <Button x:Name="PwBuildButton" Style="{StaticResource HoneyPrimaryButton}" Content="Auditar &amp; Compilar" Padding="14,9" Margin="0,0,8,4" Click="PwBuild_Click"/>
+                                        <Button x:Name="PwPrepareShadersButton" Style="{StaticResource SecondaryButton}" Content="⚡ Compilar Shaders" Padding="12,9" Margin="0,0,8,4" ToolTip="Pré-aquece traduções de shaders e pipelines D3D12 no cache antes de abrir o jogo (sem travamentos iniciais)." Click="PwPrepareShaders_Click"/>
                                         <Button x:Name="PwSyncSaveButton" Style="{StaticResource SecondaryButton}" Content="Sincronizar Saves" Padding="12,9" Margin="0,0,8,4" Click="PwSyncSaves_Click"/>
                                         <Button x:Name="PwSanitizeButton" Style="{StaticResource DangerButton}" Content="Sanitizar Build" Padding="12,9" Margin="0,0,0,4" ToolTip="Exclui toda a cadeia de arquivos desta build em todos os locais (instalação, código-fonte, CargoTarget e manifesto SHA-256). Preserva SharedSaves e a pasta do jogo." Click="PwSanitizeBuild_Click"/>
                                     </WrapPanel>
@@ -2359,6 +2477,129 @@
                                         </Grid>
                                     </StackPanel>
                                 </Grid>
+                            </Border>
+
+                            <!-- Official Authenticode-Verified SDKs Strip (Microsoft D3D12 / AMD FSR / NVIDIA DLSS & Streamline) -->
+                            <Border x:Name="PwOfficialSdksCard" Background="#D8121826" BorderBrush="#2A4ADE80" BorderThickness="1.2" CornerRadius="14" Padding="16,10" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="SDKS OFICIAIS VERIFICADOS (AUTHENTICODE + SHA-256 · ZERO DLL FECHADA)" Style="{StaticResource FieldLabel}" Foreground="#4ADE80" Margin="0,0,0,3"/>
+                                        <TextBlock x:Name="PwOfficialSdksStatusText" Text="D3D12 (1.620): —  ·  AMD FSR: —  ·  DLSS: —  ·  Streamline: —" FontFamily="Consolas" FontSize="11" Foreground="#CBD5E1" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <WrapPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <Button x:Name="PwInstallD3D12Btn" Style="{StaticResource SecondaryButton}" Content="D3D12 1.620" Padding="10,5" FontSize="11" Margin="0,2,6,2"
+                                                ToolTip="Instala Microsoft D3D12 Agility SDK 1.620.2 oficial da NuGet (SHA-256 exato + Authenticode Microsoft). Obrigatório para ID3D12Device15 no Bogdy v2.4."
+                                                Click="PwInstallD3D12_Click"/>
+                                        <Button x:Name="PwInstallFsrBtn" Style="{StaticResource SecondaryButton}" Content="AMD FSR 3.1/4" Padding="10,5" FontSize="11" Margin="0,2,6,2"
+                                                ToolTip="Instala AMD FidelityFX SDK 2.4.0 oficial assinado pela AMD (FSR 3.1 / FSR 4 + Frame Gen) com dupla validação SHA-256 + Authenticode."
+                                                Click="PwInstallFsr_Click"/>
+                                        <Button x:Name="PwInstallDlssBtn" Style="{StaticResource SecondaryButton}" Content="NVIDIA DLSS" Padding="10,5" FontSize="11" Margin="0,2,6,2"
+                                                ToolTip="Instala nvngx_dlss.dll oficial (NVIDIA/DLSS) + nvngx_dlssg.dll WHQL do DriverStore local com validação Authenticode NVIDIA."
+                                                Click="PwInstallDlss_Click"/>
+                                        <Button x:Name="PwInstallStreamlineBtn" Style="{StaticResource SecondaryButton}" Content="Streamline FG" Padding="10,5" FontSize="11" Margin="0,2,0,2"
+                                                ToolTip="Instala NVIDIA Streamline SDK x64 oficial (NVIDIAGameWorks/Streamline) com validação Authenticode NVIDIA em todas as DLLs."
+                                                Click="PwInstallStreamline_Click"/>
+                                    </WrapPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Collapsible: Build Tools & Advanced Options (NV Profile, FrameGen/MFG, HDR10) -->
+                            <Border x:Name="PwAdvancedToolsCard" Background="#D8121826" BorderBrush="#3338BDF8" BorderThickness="1.2" CornerRadius="14" Padding="16,12" Margin="0,0,0,12" Effect="{StaticResource CardShadow}">
+                                <Expander Style="{StaticResource CardExpanderStyle}" IsExpanded="False">
+                                    <Expander.Header>
+                                        <StackPanel>
+                                            <TextBlock Text="Ferramentas &amp; Opções Avançadas (NV Profile · Multi-Frame Gen / MFG · HDR10)" FontSize="13.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                            <TextBlock Text="Recursos removidos de dentro do binário por segurança e controlados aqui pelo Hive Queen Launcher (zero UAC oculto, zero DLL fechada)."
+                                                       FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Expander.Header>
+                                    <StackPanel Margin="0,8,0,0">
+                                        <!-- A) NVIDIA Shader Heap Profile -->
+                                        <Border Background="#161D2C" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="A) Perfil NVIDIA Shader Heap (0x001ABC0F — Substitui nvprofile da build)" FontSize="12.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock x:Name="PwNvProfileStatusText" Text="Clique em Atualizar Status para ler o perfil atual no driver NVIDIA."
+                                                           FontSize="11.5" Foreground="#FBBF24" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                                <WrapPanel>
+                                                    <Button Style="{StaticResource SecondaryButton}" Content="Atualizar Status" Margin="0,0,8,4" Click="PwNvRefresh_Click"/>
+                                                    <Button Style="{StaticResource HoneyPrimaryButton}" Content="Aplicar 1024 MB" Margin="0,0,8,4" Click="PwNvApply1024_Click"/>
+                                                    <Button Style="{StaticResource HoneyPrimaryButton}" Content="Aplicar 2048 MB" Margin="0,0,8,4" Click="PwNvApply2048_Click"/>
+                                                    <Button Style="{StaticResource SecondaryButton}" Content="Remover Perfil" Margin="0,0,0,4" Click="PwNvRemove_Click"/>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- B) Upscaler & Multi-Frame Generation (MFG 2x/3x/4x Official) -->
+                                        <Border Background="#161D2C" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="10" Padding="12,10" Margin="0,0,0,10">
+                                            <StackPanel>
+                                                <TextBlock Text="B) Upscaler &amp; Multi-Frame Generation (2x / 3x / 4x via SDKs Oficiais Assinados)" FontSize="12.5" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock Text="Usa Streamline Oficial (NVIDIA DLSS-G / MFG) ou FidelityFX Assinado (AMD FSR 3.1 / FSR 4 FG) instalados acima — sem DLLs Themida fechadas."
+                                                           FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,3,0,8"/>
+                                                <WrapPanel>
+                                                    <StackPanel Margin="0,0,14,4">
+                                                        <TextBlock Text="Upscaler" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,3"/>
+                                                        <ComboBox x:Name="PwUpscalerCombo" Width="180" Style="{StaticResource ModernComboBox}" SelectionChanged="PwDisplayOpt_Changed">
+                                                            <ComboBoxItem Tag="default" Content="Automático (Menu F10)"/>
+                                                            <ComboBoxItem Tag="dlss" Content="NVIDIA DLSS"/>
+                                                            <ComboBoxItem Tag="fsr" Content="AMD FSR 3.1 / FSR 4"/>
+                                                            <ComboBoxItem Tag="xess" Content="Intel XeSS"/>
+                                                            <ComboBoxItem Tag="off" Content="Nativo (TAA2)"/>
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,0,14,4">
+                                                        <TextBlock Text="Geração de Quadros (MFG)" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,3"/>
+                                                        <ComboBox x:Name="PwFgMultCombo" Width="175" Style="{StaticResource ModernComboBox}" SelectionChanged="PwDisplayOpt_Changed">
+                                                            <ComboBoxItem Tag="default" Content="Padrão (Menu F10)"/>
+                                                            <ComboBoxItem Tag="off" Content="Desativado"/>
+                                                            <ComboBoxItem Tag="2x" Content="2x (DLSS-G / FSR FG)"/>
+                                                            <ComboBoxItem Tag="3x" Content="3x (MFG Streamline)"/>
+                                                            <ComboBoxItem Tag="4x" Content="4x (MFG Streamline)"/>
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,0,0,4">
+                                                        <TextBlock Text="Motor Frame Generation" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,3"/>
+                                                        <ComboBox x:Name="PwFgBackendCombo" Width="195" Style="{StaticResource ModernComboBox}" SelectionChanged="PwDisplayOpt_Changed">
+                                                            <ComboBoxItem Tag="default" Content="Automático (Recomendado)"/>
+                                                            <ComboBoxItem Tag="dlss" Content="NVIDIA Streamline (DLSS-G)"/>
+                                                            <ComboBoxItem Tag="fsr" Content="AMD FidelityFX (FSR FG)"/>
+                                                            <ComboBoxItem Tag="xess" Content="Intel XeFG"/>
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- C) HDR10 & Luminance -->
+                                        <Border Background="#161D2C" BorderBrush="#2E3B52" BorderThickness="1" CornerRadius="10" Padding="12,10">
+                                            <StackPanel>
+                                                <TextBlock Text="C) HDR10 (PQ / BT.2020) &amp; Luminância" FontSize="12.5" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,8"/>
+                                                <WrapPanel>
+                                                    <StackPanel Margin="0,0,14,4">
+                                                        <TextBlock Text="Modo HDR10" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,3"/>
+                                                        <ComboBox x:Name="PwHdrModeCombo" Width="195" Style="{StaticResource ModernComboBox}" SelectionChanged="PwDisplayOpt_Changed">
+                                                            <ComboBoxItem Tag="auto" Content="Automático (Windows HDR)"/>
+                                                            <ComboBoxItem Tag="on" Content="Forçar Ligado (HDR10)"/>
+                                                            <ComboBoxItem Tag="off" Content="Desativado (SDR)"/>
+                                                        </ComboBox>
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,0,14,4">
+                                                        <TextBlock Text="Paper White (nits)" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,3"/>
+                                                        <TextBox x:Name="PwHdrPaperWhiteBox" Width="110" Text="150" Style="{StaticResource ModernTextBox}" FontFamily="Consolas" LostFocus="PwDisplayOpt_LostFocus"/>
+                                                    </StackPanel>
+                                                    <StackPanel Margin="0,0,0,4">
+                                                        <TextBlock Text="Max Nits (opcional)" FontSize="11" Foreground="#94A3B8" Margin="0,0,0,3"/>
+                                                        <TextBox x:Name="PwHdrMaxNitsBox" Width="110" Text="" Style="{StaticResource ModernTextBox}" FontFamily="Consolas" LostFocus="PwDisplayOpt_LostFocus"/>
+                                                    </StackPanel>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Expander>
                             </Border>
 
                             <!-- Isolated Paths & Source Override Card -->

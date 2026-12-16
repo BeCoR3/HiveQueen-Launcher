@@ -211,8 +211,11 @@ public partial class MainWindow
         UpdateHomeDarnerStatus();
     }
 
+    private bool _pwSyncingAdvancedUi;
+
     private void UpdateHomeDarnerStatus()
     {
+        UpdateHomeVictoryStatus();
         if (HomeDarnerStatusText == null) return;
         var darner = PortWatchService.GetBySlug(PortWatchService.DarnerSlug);
         if (darner == null) return;
@@ -226,6 +229,55 @@ public partial class MainWindow
         {
             HomeDarnerStatusText.Text = string.Format(Localizer.T("Not compiled yet in {0}. Click 'Settings & Build' to audit and compile."), darner.IsolatedInstallDir);
         }
+    }
+
+    private void UpdateHomeVictoryStatus()
+    {
+        if (HomeVictoryStatusText == null) return;
+        var victory = PortWatchService.GetBySlug(Paths.HiveQueenVictorySlug);
+        if (victory == null) return;
+        var exe = PortWatchService.FindInstalledExecutable(victory);
+        if (exe != null && File.Exists(exe))
+        {
+            var sha = SecurityService.ComputeSha256(exe)[..12] + "...";
+            HomeVictoryStatusText.Text = string.Format(Localizer.T("Ready (isolated · Hardened): {0} (SHA-256: {1})"), exe, sha);
+        }
+        else
+        {
+            HomeVictoryStatusText.Text = $"Fonte blindada pronta em {Paths.HiveQueenVictorySourceDir}. Clique em 'Ajustes, SDKs & Compilar' para auditar e gerar bogdy.exe.";
+        }
+    }
+
+    private void OpenVictoryNav_Click(object sender, RoutedEventArgs e)
+    {
+        var victory = PortWatchService.GetBySlug(Paths.HiveQueenVictorySlug);
+        if (victory != null) SelectPortWatchEntry(victory);
+    }
+
+    private void VictoryFeaturedSource_Click(object sender, RoutedEventArgs e)
+    {
+        if (Directory.Exists(Paths.HiveQueenVictorySourceDir))
+            OpenFolder(Paths.HiveQueenVictorySourceDir);
+    }
+
+    private void HomePlayVictoryX_Click(object sender, RoutedEventArgs e)
+    {
+        var victory = PortWatchService.GetBySlug(Paths.HiveQueenVictorySlug);
+        if (victory == null) return;
+        SelectPortWatchEntry(victory);
+        var exe = PortWatchService.FindInstalledExecutable(victory);
+        if (exe != null && File.Exists(exe))
+            _ = LaunchPortWatchAsync("series-x");
+    }
+
+    private void HomePlayVictoryS_Click(object sender, RoutedEventArgs e)
+    {
+        var victory = PortWatchService.GetBySlug(Paths.HiveQueenVictorySlug);
+        if (victory == null) return;
+        SelectPortWatchEntry(victory);
+        var exe = PortWatchService.FindInstalledExecutable(victory);
+        if (exe != null && File.Exists(exe))
+            _ = LaunchPortWatchAsync("series-s");
     }
 
     private void OpenDarnerNav_Click(object sender, RoutedEventArgs e)
@@ -339,8 +391,108 @@ public partial class MainWindow
         if (!PwSourceBox.IsKeyboardFocusWithin)
             PwSourceBox.Text = effectiveSource;
 
+        BindPortWatchAdvancedTools(entry);
         UpdatePortWatchControlsState();
         RefreshPortWatchRatingAndConfigCard(entry);
+    }
+
+    private string ResolvePortTargetExeName(PortWatchEntry entry)
+    {
+        var installedExe = PortWatchService.FindInstalledExecutable(entry);
+        if (!string.IsNullOrWhiteSpace(installedExe))
+            return Path.GetFileName(installedExe);
+        if (entry.Slug.Contains("victory", StringComparison.OrdinalIgnoreCase) ||
+            entry.Slug.Contains("bogdy", StringComparison.OrdinalIgnoreCase))
+            return "bogdy.exe";
+        if (entry.Slug.Contains("darner", StringComparison.OrdinalIgnoreCase))
+            return "darner.exe";
+        return "larp.exe";
+    }
+
+    private void BindPortWatchAdvancedTools(PortWatchEntry entry)
+    {
+        _pwSyncingAdvancedUi = true;
+        try
+        {
+            SelectComboByTag(PwUpscalerCombo, _config.PortUpscalers.TryGetValue(entry.Slug, out var up) ? up : "default");
+            SelectComboByTag(PwFgMultCombo, _config.PortFgMultipliers.TryGetValue(entry.Slug, out var fgm) ? fgm : "default");
+            SelectComboByTag(PwFgBackendCombo, _config.PortFgBackends.TryGetValue(entry.Slug, out var fgb) ? fgb : "default");
+            SelectComboByTag(PwHdrModeCombo, _config.PortHdrModes.TryGetValue(entry.Slug, out var hdr) ? hdr : "auto");
+            if (PwHdrPaperWhiteBox != null)
+                PwHdrPaperWhiteBox.Text = _config.PortHdrPaperWhite.TryGetValue(entry.Slug, out var pw) && !string.IsNullOrWhiteSpace(pw) ? pw : "150";
+            if (PwHdrMaxNitsBox != null)
+                PwHdrMaxNitsBox.Text = _config.PortHdrMaxNits.TryGetValue(entry.Slug, out var mn) ? mn : "";
+            if (PwNvProfileStatusText != null)
+                PwNvProfileStatusText.Text = $"Alvo NVAPI: {ResolvePortTargetExeName(entry)} — clique em 'Atualizar Status' para consultar o driver.";
+        }
+        finally
+        {
+            _pwSyncingAdvancedUi = false;
+        }
+    }
+
+    private static string ReadPwComboTag(ComboBox? combo, string fallback) =>
+        (combo?.SelectedItem as ComboBoxItem)?.Tag as string ?? fallback;
+
+    private void SavePortWatchDisplayOpts()
+    {
+        if (_pwSyncingAdvancedUi || _selectedPortWatch is not { } entry) return;
+        _config.PortUpscalers[entry.Slug] = ReadPwComboTag(PwUpscalerCombo, "default");
+        _config.PortFgMultipliers[entry.Slug] = ReadPwComboTag(PwFgMultCombo, "default");
+        _config.PortFgBackends[entry.Slug] = ReadPwComboTag(PwFgBackendCombo, "default");
+        _config.PortHdrModes[entry.Slug] = ReadPwComboTag(PwHdrModeCombo, "auto");
+        _config.PortHdrPaperWhite[entry.Slug] = (PwHdrPaperWhiteBox?.Text ?? "150").Trim();
+        _config.PortHdrMaxNits[entry.Slug] = (PwHdrMaxNitsBox?.Text ?? "").Trim();
+        _configService.Save(_config);
+    }
+
+    private void PwDisplayOpt_Changed(object sender, SelectionChangedEventArgs e) => SavePortWatchDisplayOpts();
+    private void PwDisplayOpt_LostFocus(object sender, RoutedEventArgs e) => SavePortWatchDisplayOpts();
+
+    private void PwNvRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPortWatch is not { } entry) return;
+        var exeName = ResolvePortTargetExeName(entry);
+        var st = NvProfileService.QueryStatus(exeName);
+        if (PwNvProfileStatusText != null) PwNvProfileStatusText.Text = st.Message;
+        PwLog($"[NV-PROFILE] {st.Message}");
+    }
+
+    private void PwNvApply1024_Click(object sender, RoutedEventArgs e) => ApplyPwNvShaderHeap(1024);
+    private void PwNvApply2048_Click(object sender, RoutedEventArgs e) => ApplyPwNvShaderHeap(2048);
+
+    private void ApplyPwNvShaderHeap(uint mb)
+    {
+        if (_selectedPortWatch is not { } entry) return;
+        var exeName = ResolvePortTargetExeName(entry);
+        var ask = LocBox.Show(
+            this,
+            $"Aplicar Shader Heap de {mb} MB (ID 0x001ABC0F) no driver NVIDIA para '{exeName}'?\n\n" +
+            "Esta operação usa nvapi64.dll oficial de System32 diretamente pelo Hive Queen Launcher (sem scripts ocultos na build).",
+            $"NVIDIA Shader Heap — {entry.Name}",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (ask != MessageBoxResult.Yes) return;
+        var (_, msg) = NvProfileService.ApplyShaderHeapMb(mb, exeName);
+        if (PwNvProfileStatusText != null) PwNvProfileStatusText.Text = msg;
+        PwLog($"[NV-PROFILE] {msg}");
+    }
+
+    private void PwNvRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPortWatch is not { } entry) return;
+        var exeName = ResolvePortTargetExeName(entry);
+        var ask = LocBox.Show(
+            this,
+            $"Remover o perfil NVIDIA DRS customizado de '{exeName}' e voltar ao padrão do driver?\n\n" +
+            "A operação é executada diretamente via nvapi64.dll de System32 pelo Hive Queen Launcher (sem scripts).",
+            $"Remover Perfil NVIDIA — {entry.Name}",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+        if (ask != MessageBoxResult.Yes) return;
+        var (_, msg) = NvProfileService.RemoveProfile(exeName);
+        if (PwNvProfileStatusText != null) PwNvProfileStatusText.Text = msg;
+        PwLog($"[NV-PROFILE] {msg}");
     }
 
     private void UpdatePortWatchControlsState()
@@ -360,8 +512,26 @@ public partial class MainWindow
             if (PwSanitizeButton != null) PwSanitizeButton.IsEnabled = !_pwBusy && !_pwRunning;
             PwSourceBox.IsEnabled = false;
             if (PwBrowseSourceButton != null) PwBrowseSourceButton.IsEnabled = false;
+            if (PwOfficialSdksCard != null) PwOfficialSdksCard.Visibility = Visibility.Collapsed;
+            if (PwAdvancedToolsCard != null) PwAdvancedToolsCard.Visibility = Visibility.Collapsed;
+            if (PwPrepareShadersButton != null) PwPrepareShadersButton.IsEnabled = false;
             RefreshPortWatchRatingAndConfigCard(entry);
             return;
+        }
+
+        if (PwAdvancedToolsCard != null) PwAdvancedToolsCard.Visibility = Visibility.Visible;
+
+        if (PwOfficialSdksCard != null)
+        {
+            PwOfficialSdksCard.Visibility = Visibility.Visible;
+            var sdkStatus = OfficialComponentsService.InspectPort(entry.IsolatedInstallDir);
+            if (PwOfficialSdksStatusText != null)
+                PwOfficialSdksStatusText.Text = sdkStatus.FullSdkSummary;
+            var canInstallSdk = !_pwBusy && !_pwRunning;
+            if (PwInstallD3D12Btn != null) PwInstallD3D12Btn.IsEnabled = canInstallSdk;
+            if (PwInstallFsrBtn != null) PwInstallFsrBtn.IsEnabled = canInstallSdk;
+            if (PwInstallDlssBtn != null) PwInstallDlssBtn.IsEnabled = canInstallSdk;
+            if (PwInstallStreamlineBtn != null) PwInstallStreamlineBtn.IsEnabled = canInstallSdk;
         }
 
         if (!_pwRunning)
@@ -399,6 +569,7 @@ public partial class MainWindow
         PwStopButton.IsEnabled = _pwRunning;
         PwGitSyncButton.IsEnabled = !_pwBusy && !_pwRunning;
         PwBuildButton.IsEnabled = !_pwBusy && !_pwRunning;
+        if (PwPrepareShadersButton != null) PwPrepareShadersButton.IsEnabled = installed && !_pwBusy && !_pwRunning;
         PwSyncSaveButton.IsEnabled = !_pwBusy && !_pwRunning;
         if (PwSanitizeButton != null) PwSanitizeButton.IsEnabled = !_pwBusy && !_pwRunning;
         UpdateHomeDarnerStatus();
@@ -581,6 +752,13 @@ public partial class MainWindow
             if (Directory.Exists(shaderSrc))
                 CopyDirectoryRecursive(shaderSrc, shaderDst);
 
+            var shaderAmdSrc = Path.Combine(targetDir, "shader-replace-amd");
+            if (!Directory.Exists(shaderAmdSrc))
+                shaderAmdSrc = Path.Combine(repoDir, "target", "shader-replace-amd");
+            var shaderAmdDst = Path.Combine(entry.IsolatedInstallDir, "shader-replace-amd");
+            if (Directory.Exists(shaderAmdSrc))
+                CopyDirectoryRecursive(shaderAmdSrc, shaderAmdDst);
+
             if (!string.IsNullOrWhiteSpace(_config.GameFolder) && Directory.Exists(_config.GameFolder))
                 File.WriteAllText(Path.Combine(entry.IsolatedInstallDir, "game-dir.txt"), _config.GameFolder);
 
@@ -634,20 +812,57 @@ public partial class MainWindow
         if (!SecurityService.ScanThirdPartyBinariesAndWarn(this, gameFolder, entry.IsolatedInstallDir, PwLog))
             return;
 
+        // Ensure official Microsoft D3D12 Agility SDK (1.620.2) when the runner exports D3D12SDKVersion (e.g. Bogdy v2.4 ID3D12Device15)
+        if (!await AgilityService.EnsureRuntimeAsync(exe, PwLog))
+            return;
+
+        // First-run shader pre-compilation prompt: if cache\shaders is still empty, offer turbo pre-compile before launching the game
+        var shadersCacheDir = Path.Combine(entry.IsolatedInstallDir, "cache", "shaders");
+        var hasShaderCache = Directory.Exists(shadersCacheDir) &&
+                             Directory.EnumerateFiles(shadersCacheDir, "*", SearchOption.AllDirectories).Any();
+        if (!hasShaderCache)
+        {
+            var askPrep = LocBox.Show(
+                this,
+                $"O cache de shaders da build '{entry.Name}' ainda está vazio.\n\n" +
+                "• [Sim] Pré-compilar os shaders agora em modo Turbo (multi-thread) antes de abrir o jogo — evita travamentos iniciais.\n" +
+                "• [Não] Abrir o jogo direto sem pré-compilar.\n" +
+                "• [Cancelar] Voltar.",
+                $"Pré-Compilar Shaders — {entry.Name}",
+                MessageBoxButton.YesNoCancel,
+                MessageBoxImage.Question);
+            if (askPrep == MessageBoxResult.Cancel) return;
+            if (askPrep == MessageBoxResult.Yes)
+            {
+                var okPrep = await RunPortWatchPrepareShadersAsync(entry, exe, gameFolder);
+                if (!okPrep) return;
+            }
+        }
+
         // Shared Save Vault pre-launch sync
         await SharedSaveService.PreLaunchSyncAsync(entry.Slug, entry.IsolatedInstallDir, _config, PwLog);
 
         var dataDir = Path.Combine(entry.IsolatedInstallDir, "data");
         var cacheDir = Path.Combine(entry.IsolatedInstallDir, "cache");
         var shaderDir = Path.Combine(entry.IsolatedInstallDir, "shader-replace");
+        var shaderAmdDir = Path.Combine(entry.IsolatedInstallDir, "shader-replace-amd");
+        var fsrDir = Path.Combine(entry.IsolatedInstallDir, "fsr");
+        var dlssDir = Path.Combine(entry.IsolatedInstallDir, "dlss");
+        var slDir = Path.Combine(entry.IsolatedInstallDir, "streamline");
         Directory.CreateDirectory(dataDir);
         Directory.CreateDirectory(cacheDir);
 
         var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
+            ["HIVEQUEEN_ORCHESTRATOR"] = "1",
             ["LARP_GAME_DIR"] = gameFolder,
             ["LARP_DATA_DIR"] = dataDir,
             ["LARP_CACHE_DIR"] = cacheDir,
+            ["BOGDY_GAME_DIR"] = gameFolder,
+            ["BOGDY_DATA_DIR"] = dataDir,
+            ["BOGDY_CACHE_DIR"] = cacheDir,
+            ["BOGDY_NO_MODS"] = "1",
+            ["VICTORY_DISCORD_PRESENCE"] = "0",
             ["DARNER_HOME"] = entry.IsolatedInstallDir,
             ["DARNER_GAME_DIR"] = gameFolder,
             ["DARNER_DATA_DIR"] = dataDir,
@@ -655,10 +870,30 @@ public partial class MainWindow
             ["DARNER_UPDATE_CHECK"] = "0",
             ["XCL_DEVICE_TYPE"] = consoleMode == "series-s" ? "lockhart" : "anaconda"
         };
+        ApplyPortWatchAdvancedEnv(entry, env);
         if (Directory.Exists(shaderDir))
         {
             env["LARP_SHADER_REPLACE"] = shaderDir;
             env["DARNER_SHADER_REPLACE"] = shaderDir;
+        }
+        var isPureAmdHost = File.Exists(Path.Combine(Environment.SystemDirectory, "amdxc64.dll")) &&
+                            !File.Exists(Path.Combine(Environment.SystemDirectory, "nvapi64.dll"));
+        if (isPureAmdHost && Directory.Exists(shaderAmdDir))
+            env["BOGDY_SHADER_REPLACE"] = shaderAmdDir;
+        else if (Directory.Exists(shaderDir))
+            env["BOGDY_SHADER_REPLACE"] = shaderDir;
+
+        if (Directory.Exists(fsrDir))
+            env["BOGDY_FSR_PATH"] = fsrDir;
+        if (Directory.Exists(dlssDir))
+        {
+            env["BOGDY_DLSS_PATH"] = dlssDir;
+            env["LARP_DLSS_PATH"] = dlssDir;
+        }
+        if (Directory.Exists(slDir))
+        {
+            env["BOGDY_STREAMLINE_DIR"] = slDir;
+            env["LARP_STREAMLINE_DIR"] = slDir;
         }
         ApplyPipelineTurbo(env, PwLog);
 
@@ -742,6 +977,155 @@ public partial class MainWindow
             return $"\"{gameExe}\"";
         }
         return $"run \"{gameExe}\" --console {consoleMode} --execute";
+    }
+
+    private void ApplyPortWatchAdvancedEnv(PortWatchEntry entry, Dictionary<string, string?> env)
+    {
+        if (_config.PortUpscalers.TryGetValue(entry.Slug, out var up) && !string.IsNullOrWhiteSpace(up) && !up.Equals("default", StringComparison.OrdinalIgnoreCase))
+            env["BOGDY_UPSCALER"] = up;
+
+        if (_config.PortFgMultipliers.TryGetValue(entry.Slug, out var fgm) && !string.IsNullOrWhiteSpace(fgm) && !fgm.Equals("default", StringComparison.OrdinalIgnoreCase))
+            env["BOGDY_FRAME_GENERATION"] = fgm;
+
+        if (_config.PortFgBackends.TryGetValue(entry.Slug, out var fgb) && !string.IsNullOrWhiteSpace(fgb) && !fgb.Equals("default", StringComparison.OrdinalIgnoreCase))
+            env["BOGDY_FRAME_GENERATOR"] = fgb;
+
+        var hdrMode = _config.PortHdrModes.TryGetValue(entry.Slug, out var hm) && !string.IsNullOrWhiteSpace(hm) ? hm : "auto";
+        env["BOGDY_HDR"] = hdrMode;
+        if (hdrMode.Equals("on", StringComparison.OrdinalIgnoreCase))
+            env["LARP_HDR"] = "1";
+        else if (hdrMode.Equals("off", StringComparison.OrdinalIgnoreCase))
+            env["LARP_HDR"] = "0";
+
+        if (_config.PortHdrPaperWhite.TryGetValue(entry.Slug, out var pw) && int.TryParse(pw, out var pwNits) && pwNits is >= 80 and <= 500)
+        {
+            env["BOGDY_HDR_PAPER_WHITE"] = pwNits.ToString();
+            env["LARP_HDR_PAPER_WHITE"] = pwNits.ToString();
+        }
+        if (_config.PortHdrMaxNits.TryGetValue(entry.Slug, out var mn) && int.TryParse(mn, out var maxNits) && maxNits is >= 200 and <= 10000)
+        {
+            env["BOGDY_HDR_MAX_NITS"] = maxNits.ToString();
+            env["LARP_HDR_MAX_NITS"] = maxNits.ToString();
+        }
+    }
+
+    private async void PwPrepareShaders_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedPortWatch is not { } entry || _pwBusy || _pwRunning) return;
+        if (RejectIfQuarantined(entry, "Compilar Shaders")) return;
+        var exe = PortWatchService.FindInstalledExecutable(entry);
+        if (exe == null || !File.Exists(exe)) return;
+
+        var (gameFolder, gameExe) = ResolveCnfGameTarget();
+        if (string.IsNullOrWhiteSpace(gameFolder) || !File.Exists(gameExe))
+        {
+            LocBox.Show(this, "Pasta do GTA (game_scarlett_master.exe) não configurada. Selecione em Configurações.", entry.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!SecurityService.VerifyBinaryBeforeLaunch(this, entry.Slug, exe, $"portwatch-{entry.Slug}", PwLog))
+            return;
+        if (!await AgilityService.EnsureRuntimeAsync(exe, PwLog))
+            return;
+
+        await RunPortWatchPrepareShadersAsync(entry, exe, gameFolder);
+    }
+
+    private async Task<bool> RunPortWatchPrepareShadersAsync(PortWatchEntry entry, string exe, string gameFolder)
+    {
+        var dataDir = Path.Combine(entry.IsolatedInstallDir, "data");
+        var cacheDir = Path.Combine(entry.IsolatedInstallDir, "cache");
+        var shaderDir = Path.Combine(entry.IsolatedInstallDir, "shader-replace");
+        var shaderAmdDir = Path.Combine(entry.IsolatedInstallDir, "shader-replace-amd");
+        Directory.CreateDirectory(dataDir);
+        Directory.CreateDirectory(cacheDir);
+
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["HIVEQUEEN_ORCHESTRATOR"] = "1",
+            ["BOGDY_GAME_DIR"] = gameFolder,
+            ["BOGDY_DATA_DIR"] = dataDir,
+            ["BOGDY_CACHE_DIR"] = cacheDir,
+            ["BOGDY_PREPARE_MODE"] = "balanced",
+            ["LARP_GAME_DIR"] = gameFolder,
+            ["LARP_DATA_DIR"] = dataDir,
+            ["LARP_CACHE_DIR"] = cacheDir,
+            ["DARNER_GAME_DIR"] = gameFolder,
+            ["DARNER_DATA_DIR"] = dataDir,
+            ["DARNER_CACHE_DIR"] = cacheDir
+        };
+        var isPureAmdHost = File.Exists(Path.Combine(Environment.SystemDirectory, "amdxc64.dll")) &&
+                            !File.Exists(Path.Combine(Environment.SystemDirectory, "nvapi64.dll"));
+        if (isPureAmdHost && Directory.Exists(shaderAmdDir))
+            env["BOGDY_SHADER_REPLACE"] = shaderAmdDir;
+        else if (Directory.Exists(shaderDir))
+        {
+            env["BOGDY_SHADER_REPLACE"] = shaderDir;
+            env["LARP_SHADER_REPLACE"] = shaderDir;
+            env["DARNER_SHADER_REPLACE"] = shaderDir;
+        }
+        ApplyPipelineTurbo(env, PwLog);
+
+        var isBogdy = Path.GetFileNameWithoutExtension(exe).Contains("bogdy", StringComparison.OrdinalIgnoreCase);
+        var turboJobs = Math.Clamp(Environment.ProcessorCount, 2, isPureAmdHost ? 8 : 24);
+        var args = isBogdy
+            ? $"prepare-shaders \"{gameFolder}\" --prepare-mode balanced --jobs {turboJobs}"
+            : $"prepare-shaders \"{gameFolder}\" --pipelines";
+
+        var cts = new CancellationTokenSource();
+        _pwCts = cts;
+        _pwRunning = true;
+        UpdatePortWatchControlsState();
+        PwLog($"=== [{entry.Name}] Pré-Compilação Turbo de Shaders & Pipelines D3D12 ({turboJobs} threads) ===");
+        PwLog($"> \"{exe}\" {args}");
+        try
+        {
+            var code = await ProcessRunner.RunInteractiveAsync(exe, args, entry.IsolatedInstallDir, PwLog, send => _pwSend = send, cts.Token, environment: env);
+            PwLog($"[SHADERS] Finalizado com código {code}.");
+            return code == 0;
+        }
+        catch (OperationCanceledException)
+        {
+            PwLog("[SHADERS] Pré-compilação cancelada.");
+            return false;
+        }
+        finally
+        {
+            _pwSend = null;
+            _pwCts = null;
+            cts.Dispose();
+            _pwRunning = false;
+            UpdatePortWatchControlsState();
+        }
+    }
+
+    private async void PwInstallD3D12_Click(object sender, RoutedEventArgs e) =>
+        await RunPwOfficialSdkInstallAsync((owner, dir, log) => OfficialComponentsService.InstallAgilityD3D12Async(owner, dir, log));
+
+    private async void PwInstallFsr_Click(object sender, RoutedEventArgs e) =>
+        await RunPwOfficialSdkInstallAsync((owner, dir, log) => OfficialComponentsService.InstallAmdFsrAsync(owner, dir, log));
+
+    private async void PwInstallDlss_Click(object sender, RoutedEventArgs e) =>
+        await RunPwOfficialSdkInstallAsync((owner, dir, log) => OfficialComponentsService.InstallDlssAsync(owner, dir, log));
+
+    private async void PwInstallStreamline_Click(object sender, RoutedEventArgs e) =>
+        await RunPwOfficialSdkInstallAsync((owner, dir, log) => OfficialComponentsService.InstallStreamlineAsync(owner, dir, log));
+
+    private async Task RunPwOfficialSdkInstallAsync(Func<Window, string, Action<string>, Task<bool>> installer)
+    {
+        if (_selectedPortWatch is not { } entry || _pwBusy || _pwRunning) return;
+        if (RejectIfQuarantined(entry, "Instalar SDK Oficial")) return;
+        _pwBusy = true;
+        UpdatePortWatchControlsState();
+        try
+        {
+            Directory.CreateDirectory(entry.IsolatedInstallDir);
+            await installer(this, entry.IsolatedInstallDir, PwLog);
+        }
+        finally
+        {
+            _pwBusy = false;
+            UpdatePortWatchControlsState();
+        }
     }
 
     private void PwStop_Click(object sender, RoutedEventArgs e) => _pwCts?.Cancel();

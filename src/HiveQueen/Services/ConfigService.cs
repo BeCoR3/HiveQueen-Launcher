@@ -22,6 +22,15 @@ public static class Paths
     /// <summary>Slug identifier for the featured HiveQueen-Larp port.</summary>
     public const string HiveQueenLarpSlug = "hivequeen-larp";
 
+    /// <summary>Slug identifier for the hardened HiveQueen-Victory (Bogdy v2.4.0 sanitized engine/v1) port.</summary>
+    public const string HiveQueenVictorySlug = "hivequeen-victory";
+
+    /// <summary>Official Codeberg Git URL for HiVE_EDITION (hardened Bogdy v2.4.0 source).</summary>
+    public const string DefaultHiveQueenVictoryGitUrl = "https://codeberg.org/HiveQueen27/HiVE_EDITION.git";
+
+    /// <summary>Local hardened source directory for HiveQueen-Victory-Bogdy.</summary>
+    public static string HiveQueenVictorySourceDir => ResolveOriginPath("HiveQueen-Victory-Bogdy");
+
     /// <summary>
     /// Isolated install/runtime directory for HiveQueen-Larp (%LOCALAPPDATA%\HiveQueen-Larp).
     /// Strictly separate from upstream larpcity/larp (%LOCALAPPDATA%\HiveQueen\Ports\larp-original).

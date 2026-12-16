@@ -260,10 +260,13 @@ public static class NvProfileService
     }
 
     /// <summary>Explicitly writes Shader Heap (0x001ABC0F) for <paramref name="exeName"/> after user consent.</summary>
-    public static (bool Ok, string Message) ApplyShaderHeapMb(uint megabytes, string exeName = "larp.exe")
+    public static (bool Ok, string Message) ApplyShaderHeapMb(uint megabytes, string exeName = "larp.exe", string? customProfileName = null)
     {
         if (megabytes < 256 || megabytes > 4096)
             return (false, "Valor inválido: escolha entre 256 MB e 4096 MB.");
+        var targetProfileName = string.IsNullOrWhiteSpace(customProfileName)
+            ? (exeName.StartsWith("bogdy", StringComparison.OrdinalIgnoreCase) ? "HiveQueen Victory" : DefaultProfileName)
+            : customProfileName;
 
         using var api = NvApiHandle.TryOpen(out var openErr);
         if (api == null) return (false, openErr);
@@ -299,7 +302,7 @@ public static class NvProfileService
             if (rc == NvApiExecutableNotFound)
             {
                 int findProfRc;
-                var profNameBuf = AllocUnicode2048(DefaultProfileName);
+                var profNameBuf = AllocUnicode2048(targetProfileName);
                 try { findProfRc = findProfile(session, profNameBuf, out profileHandle); }
                 finally { Marshal.FreeHGlobal(profNameBuf); }
                 if (findProfRc != NvApiOk)
@@ -307,7 +310,7 @@ public static class NvProfileService
                     profBuf = Marshal.AllocHGlobal(ProfileSize);
                     ZeroMemory(profBuf, ProfileSize);
                     Marshal.WriteInt32(profBuf, 0, (int)StructVersion(ProfileSize, 1));
-                    WriteUnicode(profBuf, 4, DefaultProfileName);
+                    WriteUnicode(profBuf, 4, targetProfileName);
                     rc = createProfile(session, profBuf, out profileHandle);
                     if (rc != NvApiOk)
                         return (false, FormatWriteError("NvAPI_DRS_CreateProfile", rc));

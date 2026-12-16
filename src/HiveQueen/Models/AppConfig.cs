@@ -81,6 +81,24 @@ public sealed class AppConfig
     /// <summary>Frame Generation backend: "auto", "ngx" (Larp native), or "streamline".</summary>
     public string CnfFgBackend { get; set; } = "auto";
 
+    /// <summary>Per-port HDR mode (slug -> "auto", "on", "off").</summary>
+    public Dictionary<string, string> PortHdrModes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Per-port HDR Paper White nits (slug -> "150").</summary>
+    public Dictionary<string, string> PortHdrPaperWhite { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Per-port HDR Max Nits override (slug -> "" or numeric nits).</summary>
+    public Dictionary<string, string> PortHdrMaxNits { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Per-port Upscaler choice (slug -> "default", "dlss", "fsr", "xess", "off").</summary>
+    public Dictionary<string, string> PortUpscalers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Per-port Frame Generation multiplier (slug -> "default", "off", "2x", "3x", "4x").</summary>
+    public Dictionary<string, string> PortFgMultipliers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Per-port Frame Generation backend (slug -> "default", "dlss", "fsr", "xess").</summary>
+    public Dictionary<string, string> PortFgBackends { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>True once the first-run C:\GTA 6 ORIGIN base installation / Desktop shortcut prompt has been shown.</summary>
     public bool OriginBaseSetupPrompted { get; set; } = false;
 

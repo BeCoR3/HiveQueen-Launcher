@@ -150,14 +150,28 @@ public static class AgilityService
     /// </summary>
     public static async Task<bool> EnsureRuntimeAsync(string exePath, Action<string> log, CancellationToken ct = default)
     {
-        if (!Needed) return true;
-        // A runner that brings its own exports also brings its own runtime version (e.g. 614): the launcher's
-        // 1.620.2 must not be put beside it. Only an exe that exports 620 (our object) gets ours.
+        // A runner that explicitly exports D3D12SDKVersion (e.g. Bogdy v2.4 exporting 620 for ID3D12Device15 on
+        // Windows 11 24H2) ALWAYS requires .\D3D12\D3D12Core.dll beside its exe, even on Windows 11.
+        // Runners without exports only need it on Windows 10 (Needed == true).
         var exported = ExportedSdkVersion(exePath);
+        if (!Needed && exported == null) return true;
         if (exported is { } version && version != SdkVersion)
             return await EnsureRunnerRuntimeAsync(exePath, log, ct);
-        var target = Path.Combine(Path.GetDirectoryName(exePath)!, "D3D12");
-        if (RuntimeDlls.All(d => File.Exists(Path.Combine(target, d)))) return true;
+        return await InstallRuntimeToDirAsync(Path.GetDirectoryName(exePath)!, log, ct);
+    }
+
+    /// <summary>
+    /// Installs official Microsoft.Direct3D.D3D12 1.620.2 (D3D12Core.dll, d3d12SDKLayers.dll) into
+    /// <c>&lt;runtimeDir&gt;\D3D12\</c>, enforcing pinned NuGet SHA-256 + Microsoft Win32 Authenticode verification.
+    /// </summary>
+    public static async Task<bool> InstallRuntimeToDirAsync(string runtimeDir, Action<string> log, CancellationToken ct = default)
+    {
+        var target = Path.Combine(runtimeDir, "D3D12");
+        if (RuntimeDlls.All(d => File.Exists(Path.Combine(target, d))) &&
+            SecurityService.IsMicrosoftSigned(Path.Combine(target, "D3D12Core.dll")))
+        {
+            return true;
+        }
 
         try
         {
@@ -176,7 +190,7 @@ public static class AgilityService
                     return false;
                 }
 
-                log($"[..] Windows 10: downloading the D3D12 Agility SDK {PackageVersion} (nuget.org)");
+                log($"[..] Baixando Microsoft D3D12 Agility SDK {PackageVersion} oficial (api.nuget.org)...");
                 var partial = package + ".part";
                 await using (var file = File.Create(partial))
                 await using (var body = await Http.GetStreamAsync(PackageUrl, ct))
@@ -186,7 +200,7 @@ public static class AgilityService
                 if (!HashMatches(partial))
                 {
                     File.Delete(partial);
-                    log("[!!] The Agility SDK package is not the expected one (SHA-256 differs): not installed.");
+                    log("[!!] SHA-256 do pacote Agility SDK diverge do oficial esperado: descartado.");
                     return false;
                 }
                 File.Move(partial, package, overwrite: true);
@@ -214,7 +228,7 @@ public static class AgilityService
                 return false;
             }
 
-            log($"[ok] Windows 10: D3D12 Agility SDK {PackageVersion} verified (SHA-256 + Microsoft Authenticode) in {target}");
+            log($"[ok] Microsoft D3D12 Agility SDK {PackageVersion} verificado (SHA-256 + Microsoft Authenticode) em {target}");
             return true;
         }
         catch (OperationCanceledException)
@@ -223,7 +237,7 @@ public static class AgilityService
         }
         catch (Exception e)
         {
-            log($"[!!] Could not install the D3D12 Agility SDK: {e.Message}");
+            log($"[!!] Não foi possível instalar o D3D12 Agility SDK: {e.Message}");
             return false;
         }
     }

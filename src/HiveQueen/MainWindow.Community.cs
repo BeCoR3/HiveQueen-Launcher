@@ -209,6 +209,7 @@ public partial class MainWindow
     private void RefreshAllRatingBadges()
     {
         var larpSummary = CommunityHubService.GetRatingForPort(Paths.HiveQueenLarpSlug);
+        var victorySummary = CommunityHubService.GetRatingForPort(Paths.HiveQueenVictorySlug);
         var darnerSummary = CommunityHubService.GetRatingForPort(PortWatchService.DarnerSlug);
 
         if (CnfNavButton != null)
@@ -217,8 +218,15 @@ public partial class MainWindow
             if (CnfNavButton.Template?.FindName("CnfSidebarStarText", CnfNavButton) is TextBlock cnfStarText)
                 cnfStarText.Text = larpSummary.StarBadgeText;
         }
+        if (VictorySidebarStarText != null)
+            VictorySidebarStarText.Text = victorySummary.StarBadgeText;
         if (DarnerSidebarStarText != null)
             DarnerSidebarStarText.Text = darnerSummary.StarBadgeText;
+
+        if (HomeVictoryStarText != null)
+            HomeVictoryStarText.Text = string.IsNullOrEmpty(victorySummary.VoteCountText)
+                ? victorySummary.StarBadgeText
+                : $"{victorySummary.StarBadgeText} {victorySummary.VoteCountText}";
 
         if (HomeLarpStarText != null)
             HomeLarpStarText.Text = string.IsNullOrEmpty(larpSummary.VoteCountText)
@@ -353,6 +361,9 @@ public partial class MainWindow
 
     private void HomeLarpPresets_Click(object sender, RoutedEventArgs e) =>
         OpenCommunityFilteredToPort(Paths.HiveQueenLarpSlug);
+
+    private void HomeVictoryPresets_Click(object sender, RoutedEventArgs e) =>
+        OpenCommunityFilteredToPort(Paths.HiveQueenVictorySlug);
 
     private void HomeDarnerPresets_Click(object sender, RoutedEventArgs e) =>
         OpenCommunityFilteredToPort(PortWatchService.DarnerSlug);

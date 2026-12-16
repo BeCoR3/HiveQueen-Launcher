@@ -61,6 +61,7 @@ public static class SecurityService
     private static readonly HashSet<string> KnownLegitGameDlls = new(StringComparer.OrdinalIgnoreCase)
     {
         "amd_fidelityfx_loader_xbox.dll",
+        "amd_fidelityfx_loader_dx12.dll",
         "amd_fidelityfx_upscaler_xbox.dll",
         "amd_fidelityfx_dx12.dll",
         "amd_fidelityfx_framegeneration_dx12.dll",
@@ -111,7 +112,10 @@ public static class SecurityService
         "dlssg_sm86.dll",
         "fg_kernels.dll",
         "sr_kernels.dll",
-        "rr_kernels.dll"
+        "rr_kernels.dll",
+        "vicehook.dll",
+        "bogdymenu.asi",
+        "kerosene.asi"
     ];
 
     /// <summary>
@@ -186,7 +190,11 @@ public static class SecurityService
         "optiscaler.asi",
         "gfsdk_aftermath_lib.x64.dll",
         "nvapi64.dll",
-        "_nvngx.dll"
+        "_nvngx.dll",
+        "vicehook.dll",
+        "dxcore.dll",
+        "avrt.dll",
+        "dxil.dll"
     };
 
     /// <summary>
@@ -980,11 +988,29 @@ public static class SecurityService
                     if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
                         joinedActive.Contains("LoadLibrary", StringComparison.Ordinal) &&
                         (joinedActive.Contains(".asi", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("vicehook.dll", StringComparison.OrdinalIgnoreCase) ||
                          joinedActive.Contains("winmm.dll", StringComparison.OrdinalIgnoreCase) ||
-                         joinedActive.Contains("MFGUnlocker.dll", StringComparison.OrdinalIgnoreCase)))
+                         joinedActive.Contains("MFGUnlocker", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("dlssg_sm86.dll", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("sm86_backend.dll", StringComparison.OrdinalIgnoreCase)))
                     {
                         var hit = activeCodeLines.First(x => x.Trimmed.Contains("LoadLibrary", StringComparison.Ordinal));
                         list.Add(new SourceFinding("HIGH", "Auto-Loader de DLL/ASI / Proxy Externo", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                    }
+
+                    if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
+                        Regex.IsMatch(joinedActive, @"VirtualAlloc\s*\([^;\n]*,\s*(?:0x3000|MEM_COMMIT[^,\n]*)\s*,\s*(?:0x40\b|PAGE_EXECUTE_READWRITE\b)"))
+                    {
+                        var hit = activeCodeLines.FirstOrDefault(x => x.Trimmed.Contains("VirtualAlloc", StringComparison.Ordinal));
+                        if (hit.LineNo > 0)
+                            list.Add(new SourceFinding("HIGH", "Memória RWX Permanente em RAM (PAGE_EXECUTE_READWRITE / 0x40)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                    }
+
+                    if (Regex.IsMatch(joinedActive, @"(?:portwatch-vi\.xyz/data/mods\.json|VICEHOOK_ZIP_URL)", RegexOptions.IgnoreCase))
+                    {
+                        var hit = activeCodeLines.FirstOrDefault(x => Regex.IsMatch(x.Trimmed, @"(?:portwatch-vi\.xyz/data/mods\.json|VICEHOOK_ZIP_URL)", RegexOptions.IgnoreCase));
+                        if (hit.LineNo > 0)
+                            list.Add(new SourceFinding("HIGH", "Download Remoto de Mods / Binários Externos Não Auditados", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
                     }
 
                     if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
@@ -1004,32 +1030,41 @@ public static class SecurityService
                         list.Add(new SourceFinding("MEDIUM", "DLL Hijacking (_nvngx.dll fallback na pasta atual)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
                     }
 
-                    // Detect insecure LoadLibraryW on optional/diag/input DLLs (SDL3, Aftermath, PIX) without safe flags
+                    // Detect insecure LoadLibraryW on optional/diag/input/system DLLs without safe flags
                     if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
                         joinedActive.Contains("LoadLibraryW", StringComparison.Ordinal) &&
                         !joinedActive.Contains("LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR", StringComparison.Ordinal) &&
                         !joinedActive.Contains("LOAD_LIBRARY_SEARCH_SYSTEM32", StringComparison.Ordinal) &&
                         (joinedActive.Contains("SDL3.dll", StringComparison.OrdinalIgnoreCase) ||
                          joinedActive.Contains("GFSDK_Aftermath", StringComparison.OrdinalIgnoreCase) ||
-                         joinedActive.Contains("WinPixGpuCapturer", StringComparison.OrdinalIgnoreCase)))
+                         joinedActive.Contains("WinPixGpuCapturer", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("dxcore.dll", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("avrt.dll", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("gdi32.dll", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("dxil.dll", StringComparison.OrdinalIgnoreCase) ||
+                         joinedActive.Contains("api-ms-win-core-synch-l1-2-0.dll", StringComparison.OrdinalIgnoreCase)))
                     {
                         var hit = activeCodeLines.First(x => x.Trimmed.Contains("LoadLibraryW", StringComparison.Ordinal));
-                        list.Add(new SourceFinding("MEDIUM", "DLL Hijacking (LoadLibraryW sem flags seguras em DLL auxiliar)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                        list.Add(new SourceFinding("MEDIUM", "DLL Hijacking (LoadLibraryW sem flags seguras em DLL do sistema/auxiliar)", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
                     }
 
-                    // Detect runtime shell/PowerShell execution in production Rust code (outside #[cfg(test)])
+                    // Detect runtime shell/PowerShell execution in production Rust code (outside #[cfg(test)]), including variable-resolved pwsh.exe
                     if (ext.Equals(".rs", StringComparison.OrdinalIgnoreCase) &&
-                        !relNorm.Contains("/tests/", StringComparison.OrdinalIgnoreCase))
+                        !relNorm.Contains("/tests/", StringComparison.OrdinalIgnoreCase) &&
+                        !Path.GetFileName(file).Equals("build.rs", StringComparison.OrdinalIgnoreCase))
                     {
                         var testIdx = joinedActive.IndexOf("#[cfg(test)]", StringComparison.Ordinal);
                         var testAllIdx = joinedActive.IndexOf("#[cfg(all(test,", StringComparison.Ordinal);
                         var cut = (testIdx >= 0 && testAllIdx >= 0) ? Math.Min(testIdx, testAllIdx) : Math.Max(testIdx, testAllIdx);
                         var prodCode = cut >= 0 ? joinedActive[..cut] : joinedActive;
-                        if (Regex.IsMatch(prodCode, @"Command::new\(\s*""(?:powershell(?:\.exe)?|cmd(?:\.exe)?|mshta(?:\.exe)?|wscript(?:\.exe)?)""", RegexOptions.IgnoreCase))
+                        if (Regex.IsMatch(prodCode, @"Command::new\(\s*""(?:powershell(?:\.exe)?|pwsh(?:\.exe)?|cmd(?:\.exe)?|mshta(?:\.exe)?|wscript(?:\.exe)?)""", RegexOptions.IgnoreCase) ||
+                            (prodCode.Contains("Command::new(", StringComparison.Ordinal) &&
+                             (prodCode.Contains("pwsh.exe", StringComparison.OrdinalIgnoreCase) ||
+                              Regex.IsMatch(prodCode, @"include_str!\s*\([^)]*\.ps1""", RegexOptions.IgnoreCase))))
                         {
-                            var hit = activeCodeLines.FirstOrDefault(x => Regex.IsMatch(x.Trimmed, @"Command::new\(\s*""(?:powershell|cmd|mshta|wscript)", RegexOptions.IgnoreCase));
+                            var hit = activeCodeLines.FirstOrDefault(x => x.Trimmed.Contains("Command::new(", StringComparison.Ordinal));
                             if (hit.LineNo > 0)
-                                list.Add(new SourceFinding("HIGH", "Execução de Shell/PowerShell em Código Rust de Produção", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
+                                list.Add(new SourceFinding("HIGH", "Execução de Shell/PowerShell (pwsh/powershell) em Código Rust de Produção", rel, hit.LineNo, TrimSnippet(hit.Trimmed)));
                         }
                     }
 
