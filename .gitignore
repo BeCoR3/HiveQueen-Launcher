@@ -10,8 +10,24 @@ dlss/
 streamline/
 config.json
 security-manifest.json
+
+# AI / Agent / IDE private notes (never commit)
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+COPILOT.md
+MUSE.md
+.claude/
+.cursor/
+.cursorrules
+.opencode/
+.antigravity/
+.gemini/
+.windsurf/
+.codex/
+.github/copilot-instructions.md
+.github/muse-instructions.md
 docs/ANTIGRAVITY-REVIEW-*.md
 docs/PROJECT_CONTEXT.md
 docs/PROMPT_HISTORY.md
 docs/AI_HANDOFF_GUIDE.md
-AGENTS.md
