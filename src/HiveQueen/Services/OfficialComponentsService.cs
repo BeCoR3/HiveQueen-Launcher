@@ -252,6 +252,34 @@ public static class OfficialComponentsService
             {
                 log("[AVISO] nvngx_dlssg.dll não encontrada no DriverStore local (driver NVIDIA atualizado instalado?).");
             }
+
+            // 3. Copy official nvngx_dlssd.dll (DLSS Ray Reconstruction) from local NVIDIA DriverStore (WHQL) or signed cache
+            string? foundDlssD = null;
+            if (Directory.Exists(driverStore))
+            {
+                foreach (var dir in Directory.EnumerateDirectories(driverStore, "nv_*"))
+                {
+                    foreach (var rel in new[] { Path.Combine("ngx-builtins", "nvngx_dlssd.dll"), "nvngx_dlssd.dll" })
+                    {
+                        var cand = Path.Combine(dir, rel);
+                        if (File.Exists(cand)) { foundDlssD = cand; break; }
+                    }
+                    if (foundDlssD != null) break;
+                }
+            }
+            var cachedDlssD = Path.Combine(Paths.SharedToolsDir, "OfficialComponents", "dlss", "nvngx_dlssd.dll");
+            if (foundDlssD == null && File.Exists(cachedDlssD))
+                foundDlssD = cachedDlssD;
+            if (foundDlssD != null)
+            {
+                var tmpD = Path.Combine(tempDir, "nvngx_dlssd.dll");
+                File.Copy(foundDlssD, tmpD, overwrite: true);
+                if (VerifyNvidiaOrWhql(tmpD, log))
+                {
+                    File.Copy(tmpD, Path.Combine(dlssDir, "nvngx_dlssd.dll"), overwrite: true);
+                    log($"[OK] Ray Reconstruction (nvngx_dlssd.dll) instalado do DriverStore: {Path.Combine(dlssDir, "nvngx_dlssd.dll")}");
+                }
+            }
             return true;
         }
         finally

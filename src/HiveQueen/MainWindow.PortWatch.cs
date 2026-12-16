@@ -256,8 +256,8 @@ public partial class MainWindow
 
     private void VictoryFeaturedSource_Click(object sender, RoutedEventArgs e)
     {
-        if (Directory.Exists(Paths.HiveQueenVictorySourceDir))
-            OpenFolder(Paths.HiveQueenVictorySourceDir);
+        if (!GitSourceService.OpenGitUrlInBrowser(Paths.DefaultHiveQueenVictoryGitUrl, out var err) && err != null)
+            LocBox.Show(this, err, "Codeberg", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private void HomePlayVictoryX_Click(object sender, RoutedEventArgs e)
@@ -414,10 +414,26 @@ public partial class MainWindow
         _pwSyncingAdvancedUi = true;
         try
         {
-            SelectComboByTag(PwUpscalerCombo, _config.PortUpscalers.TryGetValue(entry.Slug, out var up) ? up : "default");
-            SelectComboByTag(PwFgMultCombo, _config.PortFgMultipliers.TryGetValue(entry.Slug, out var fgm) ? fgm : "default");
-            SelectComboByTag(PwFgBackendCombo, _config.PortFgBackends.TryGetValue(entry.Slug, out var fgb) ? fgb : "default");
-            SelectComboByTag(PwHdrModeCombo, _config.PortHdrModes.TryGetValue(entry.Slug, out var hdr) ? hdr : "auto");
+            // Two-way F10 sync: read live settings.ini values first so changes made in-game (F10)
+            // automatically reflect in the Launcher controls!
+            var liveIni = PortSettingsService.ReadCurrentIniValues(entry.Slug, entry.IsolatedInstallDir);
+
+            string Pick(string iniKey, Dictionary<string, string> cfgDict, string fallback)
+            {
+                if (liveIni.TryGetValue(iniKey, out var iniVal) && !string.IsNullOrWhiteSpace(iniVal))
+                {
+                    cfgDict[entry.Slug] = iniVal.Trim();
+                    return iniVal.Trim();
+                }
+                return cfgDict.TryGetValue(entry.Slug, out var saved) && !string.IsNullOrWhiteSpace(saved)
+                    ? saved
+                    : fallback;
+            }
+
+            SelectComboByTag(PwUpscalerCombo, Pick("upscaler", _config.PortUpscalers, "default"));
+            SelectComboByTag(PwFgMultCombo, Pick("frame_generation", _config.PortFgMultipliers, "default"));
+            SelectComboByTag(PwFgBackendCombo, Pick("frame_generator", _config.PortFgBackends, "default"));
+            SelectComboByTag(PwHdrModeCombo, Pick("hdr", _config.PortHdrModes, "auto"));
             if (PwHdrPaperWhiteBox != null)
                 PwHdrPaperWhiteBox.Text = _config.PortHdrPaperWhite.TryGetValue(entry.Slug, out var pw) && !string.IsNullOrWhiteSpace(pw) ? pw : "150";
             if (PwHdrMaxNitsBox != null)
@@ -437,13 +453,28 @@ public partial class MainWindow
     private void SavePortWatchDisplayOpts()
     {
         if (_pwSyncingAdvancedUi || _selectedPortWatch is not { } entry) return;
-        _config.PortUpscalers[entry.Slug] = ReadPwComboTag(PwUpscalerCombo, "default");
-        _config.PortFgMultipliers[entry.Slug] = ReadPwComboTag(PwFgMultCombo, "default");
-        _config.PortFgBackends[entry.Slug] = ReadPwComboTag(PwFgBackendCombo, "default");
-        _config.PortHdrModes[entry.Slug] = ReadPwComboTag(PwHdrModeCombo, "auto");
+        var up = ReadPwComboTag(PwUpscalerCombo, "default");
+        var fgm = ReadPwComboTag(PwFgMultCombo, "default");
+        var fgb = ReadPwComboTag(PwFgBackendCombo, "default");
+        var hdr = ReadPwComboTag(PwHdrModeCombo, "auto");
+        _config.PortUpscalers[entry.Slug] = up;
+        _config.PortFgMultipliers[entry.Slug] = fgm;
+        _config.PortFgBackends[entry.Slug] = fgb;
+        _config.PortHdrModes[entry.Slug] = hdr;
         _config.PortHdrPaperWhite[entry.Slug] = (PwHdrPaperWhiteBox?.Text ?? "150").Trim();
         _config.PortHdrMaxNits[entry.Slug] = (PwHdrMaxNitsBox?.Text ?? "").Trim();
         _configService.Save(_config);
+
+        // Write straight into settings.ini so changes apply before launch WITHOUT locking F10 via env vars
+        var iniUpdates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["upscaler"] = up,
+            ["frame_generation"] = fgm,
+            ["frame_generator"] = fgb,
+            ["hdr"] = hdr
+        };
+        if (PortSettingsService.TrySyncKeysToIni(entry.Slug, entry.IsolatedInstallDir, iniUpdates))
+            PwLog($"[F10-SYNC] settings.ini atualizado (upscaler={up}, FG={fgm}/{fgb}, HDR={hdr}).");
     }
 
     private void PwDisplayOpt_Changed(object sender, SelectionChangedEventArgs e) => SavePortWatchDisplayOpts();
@@ -936,6 +967,7 @@ public partial class MainWindow
             _pwRunning = false;
             await SharedSaveService.PostLaunchSyncAsync(entry.Slug, entry.IsolatedInstallDir, _config, PwLog);
             PortSettingsService.TryApplyStagedPresetIfReady(entry.Slug, entry.IsolatedInstallDir);
+            BindPortWatchAdvancedTools(entry);
             UpdatePortWatchControlsState();
         }
     }
@@ -981,21 +1013,28 @@ public partial class MainWindow
 
     private void ApplyPortWatchAdvancedEnv(PortWatchEntry entry, Dictionary<string, string?> env)
     {
-        if (_config.PortUpscalers.TryGetValue(entry.Slug, out var up) && !string.IsNullOrWhiteSpace(up) && !up.Equals("default", StringComparison.OrdinalIgnoreCase))
-            env["BOGDY_UPSCALER"] = up;
+        // Only pass BOGDY_UPSCALER / BOGDY_FRAME_GENERATION / BOGDY_HDR via env on the very first run
+        // before settings.ini exists; once settings.ini exists, values are synced directly to settings.ini
+        // so the in-game F10 menu remains 100% live and editable!
+        var hasIni = PortSettingsService.ReadCurrentIniValues(entry.Slug, entry.IsolatedInstallDir).Count > 0;
+        if (!hasIni)
+        {
+            if (_config.PortUpscalers.TryGetValue(entry.Slug, out var up) && !string.IsNullOrWhiteSpace(up) && !up.Equals("default", StringComparison.OrdinalIgnoreCase))
+                env["BOGDY_UPSCALER"] = up;
 
-        if (_config.PortFgMultipliers.TryGetValue(entry.Slug, out var fgm) && !string.IsNullOrWhiteSpace(fgm) && !fgm.Equals("default", StringComparison.OrdinalIgnoreCase))
-            env["BOGDY_FRAME_GENERATION"] = fgm;
+            if (_config.PortFgMultipliers.TryGetValue(entry.Slug, out var fgm) && !string.IsNullOrWhiteSpace(fgm) && !fgm.Equals("default", StringComparison.OrdinalIgnoreCase))
+                env["BOGDY_FRAME_GENERATION"] = fgm;
 
-        if (_config.PortFgBackends.TryGetValue(entry.Slug, out var fgb) && !string.IsNullOrWhiteSpace(fgb) && !fgb.Equals("default", StringComparison.OrdinalIgnoreCase))
-            env["BOGDY_FRAME_GENERATOR"] = fgb;
+            if (_config.PortFgBackends.TryGetValue(entry.Slug, out var fgb) && !string.IsNullOrWhiteSpace(fgb) && !fgb.Equals("default", StringComparison.OrdinalIgnoreCase))
+                env["BOGDY_FRAME_GENERATOR"] = fgb;
 
-        var hdrMode = _config.PortHdrModes.TryGetValue(entry.Slug, out var hm) && !string.IsNullOrWhiteSpace(hm) ? hm : "auto";
-        env["BOGDY_HDR"] = hdrMode;
-        if (hdrMode.Equals("on", StringComparison.OrdinalIgnoreCase))
-            env["LARP_HDR"] = "1";
-        else if (hdrMode.Equals("off", StringComparison.OrdinalIgnoreCase))
-            env["LARP_HDR"] = "0";
+            var hdrMode = _config.PortHdrModes.TryGetValue(entry.Slug, out var hm) && !string.IsNullOrWhiteSpace(hm) ? hm : "auto";
+            env["BOGDY_HDR"] = hdrMode;
+            if (hdrMode.Equals("on", StringComparison.OrdinalIgnoreCase))
+                env["LARP_HDR"] = "1";
+            else if (hdrMode.Equals("off", StringComparison.OrdinalIgnoreCase))
+                env["LARP_HDR"] = "0";
+        }
 
         if (_config.PortHdrPaperWhite.TryGetValue(entry.Slug, out var pw) && int.TryParse(pw, out var pwNits) && pwNits is >= 80 and <= 500)
         {

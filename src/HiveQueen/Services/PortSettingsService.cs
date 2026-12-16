@@ -86,6 +86,46 @@ public static class PortSettingsService
         }
     }
 
+    /// <summary>
+    /// Writes live F10 settings keys directly into the port's settings.ini (preserving comments and
+    /// sections) so pre-launch edits take effect immediately without locking F10 via env vars.
+    /// Returns true if settings.ini existed and was updated on disk.
+    /// </summary>
+    public static bool TrySyncKeysToIni(
+        string portSlug,
+        string installDir,
+        IReadOnlyDictionary<string, string> updates)
+    {
+        var normSlug = CommunityHubService.NormalizePortSlug(portSlug);
+        if (PortWatchService.IsQuarantinedSlug(normSlug) || updates.Count == 0)
+            return false;
+
+        var isDarner = IsDarnerSlug(normSlug);
+        if (isDarner) return false;
+
+        var effectiveDir = ResolveInstallDir(normSlug, installDir);
+        var (hasFirstRun, configPath) = ResolveConfigFile(normSlug, effectiveDir, isDarner: false);
+        if (!hasFirstRun || string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
+            return false;
+
+        try
+        {
+            var updated = File.ReadAllText(configPath);
+            foreach (var (key, value) in updates)
+            {
+                updated = SetSectionIniValue(updated, "picture", key, value);
+            }
+            var tmp = configPath + ".tmp";
+            File.WriteAllText(tmp, updated);
+            File.Move(tmp, configPath, overwrite: true);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static (bool Ok, string Message) ApplyPresetToPort(
         string portSlug,
         string installDir,
