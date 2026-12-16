@@ -16,8 +16,8 @@ public static class Paths
 
     public const string OriginRoot = @"C:\GTA 6 ORIGIN";
 
-    /// <summary>Default official Codeberg Git URL for HiveQueen-Larp (HiVE_CNF hardened edition).</summary>
-    public const string DefaultHiveQueenLarpGitUrl = "https://codeberg.org/HiveQueen27/HiVE_CNF.git";
+    /// <summary>Default official Codeberg Git URL for HiveQueen-Larp (HiVE_EDTION_CNF_ORIGINS hardened edition).</summary>
+    public const string DefaultHiveQueenLarpGitUrl = "https://codeberg.org/HiveQueen27/HiVE_EDTION_CNF_ORIGINS.git";
 
     /// <summary>Slug identifier for the featured HiveQueen-Larp port.</summary>
     public const string HiveQueenLarpSlug = "hivequeen-larp";
